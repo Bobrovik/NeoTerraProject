@@ -21,7 +21,7 @@ const now = new Date('2026-10-27T12:00:00Z')
 
 describe('planet layers', () => {
   it('starts with every extra layer off and toggles one at a time', () => {
-    expect(defaultPlanetLayers).toEqual({ flags: false, conflicts: false, forests: false, freshwater: false, minerals: false, population: false })
+    expect(defaultPlanetLayers).toEqual({ flags: false, conflicts: false, forests: false, freshwater: false, minerals: false, population: false, airTraffic: false })
     const forests = togglePlanetLayer(defaultPlanetLayers, 'forests')
     expect(forests.forests).toBe(true)
     expect(forests.population).toBe(false)

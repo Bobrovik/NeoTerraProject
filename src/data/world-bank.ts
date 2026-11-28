@@ -1,7 +1,17 @@
 import { parseWorldBank, type WorldBankPoint } from '../domain/planet-feed'
 
+/** Same-origin forward in dev and preview; see vite `world-bank-feed` proxy. */
+export const worldBankApiBase = '/world-bank-feed'
+
+export function worldBankRequestUrl(path: string): string {
+  const suffix = path.replace(/^\/?v2\//, '').replace(/^\//, '')
+  return `${worldBankApiBase}/v2/${suffix}`
+}
+
 export function worldBankUrl(indicator: string, page = 1): string {
-  return `https://api.worldbank.org/v2/country/all/indicator/${encodeURIComponent(indicator)}?format=json&mrnev=1&per_page=400&page=${page}`
+  return worldBankRequestUrl(
+    `country/all/indicator/${encodeURIComponent(indicator)}?format=json&mrnev=1&per_page=400&page=${page}`,
+  )
 }
 
 export async function fetchWorldBank(indicator: string, fetchImpl: typeof fetch = fetch): Promise<{ sourceUpdated: string; rows: WorldBankPoint[] }> {

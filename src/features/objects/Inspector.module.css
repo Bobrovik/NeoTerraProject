@@ -20,7 +20,7 @@
 
 .hidden {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 8px;
   color: var(--warn);
   font-size: 0.88rem;

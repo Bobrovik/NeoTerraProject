@@ -6,6 +6,7 @@ import { LanguageSwitcher } from '../shared/i18n/LanguageSwitcher'
 import { Breadcrumbs } from '../shared/ui/Breadcrumbs'
 import { SearchField } from '../shared/ui/SearchField'
 import { ErrorState, LoadingState } from '../shared/ui/Status'
+import { HudContour } from '../features/planet/HudContour'
 import { appConfig } from './config'
 import styles from './AppShell.module.css'
 
@@ -15,7 +16,6 @@ export function AppShell() {
   const catalog = useCatalogState()
   const { t } = useI18n()
   const location = useLocation()
-  const planet = location.pathname === '/planet' || location.pathname.startsWith('/planet/')
   const links = [
     { to: '/', label: 'Home', end: true },
     { to: '/planet', label: 'Planet', end: false },
@@ -32,32 +32,41 @@ export function AppShell() {
 
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        {planet ? (
-          <div className={styles.identity}>
-            <span className={styles.mark} aria-hidden="true">
-              <Suspense fallback={null}>
-                <PlanetLogo placement="brand" />
-              </Suspense>
-            </span>
-            <span className={styles.identityText}>
-              <Link className={styles.brand} to="/">{appConfig.name}</Link>
-              <span className={styles.suite}>Monitoring suite</span>
-            </span>
+      <header className={styles.commandHeader}>
+        <HudContour kind="header" />
+        <div className={styles.brandZone}>
+          <span className={styles.emblem} aria-hidden="true">
+            <svg className={styles.halo} viewBox="0 0 72 72">
+              <circle cx="36" cy="36" r="18" fill="none" stroke="#42c8f5" strokeOpacity="0.35" strokeWidth="1" />
+              <ellipse cx="36" cy="36" rx="28" ry="10" fill="none" stroke="#7ee7ff" strokeOpacity="0.55" strokeWidth="1" transform="rotate(-28 36 36)" />
+              <ellipse cx="36" cy="36" rx="28" ry="10" fill="none" stroke="#e7f7ff" strokeOpacity="0.35" strokeWidth="1" transform="rotate(62 36 36)" />
+            </svg>
+            <Suspense fallback={null}>
+              <PlanetLogo placement="brand" />
+            </Suspense>
+          </span>
+          <span className={styles.identityText}>
+            <Link className={styles.brand} to="/">{appConfig.name}</Link>
+            <span className={styles.suite}>Global control system</span>
+          </span>
+        </div>
+        <div className={styles.navZone}>
+          <p className={styles.online}>
+            <i />
+            <i data-quiet="true" />
+            System online
+          </p>
+          <nav className={styles.nav} aria-label="Primary">
+            {links.map((link) => (
+              <NavLink key={link.to} to={link.to} end={link.end}>
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
+          <div className={styles.tools}>
+            {location.pathname.startsWith('/catalog') ? <LanguageSwitcher /> : null}
+            {catalog.status === 'ready' ? <SearchField /> : <span />}
           </div>
-        ) : (
-          <Link className={styles.brand} to="/">{appConfig.name}</Link>
-        )}
-        <nav className={styles.nav} aria-label="Primary">
-          {links.map((link) => (
-            <NavLink key={link.to} to={link.to} end={link.end}>
-              {link.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className={styles.tools}>
-          {location.pathname.startsWith('/catalog') ? <LanguageSwitcher /> : null}
-          {catalog.status === 'ready' ? <SearchField /> : <span />}
         </div>
       </header>
       <main className={styles.main}>

@@ -3,6 +3,7 @@ export const planetPlaylist = [
   '/audio/track-01.mp3',
   '/audio/track-02.mp3',
   '/audio/track-03.mp3',
+  '/audio/track-04.mp3',
 ]
 
 export const planetMusicVolume = 0.28

@@ -15,8 +15,10 @@
   z-index: 1;
   max-width: 320px;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--bg-raised) 92%, transparent);
+  border-radius: var(--radius);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   color: var(--text);
   font-size: 0.82rem;
   line-height: 1.35;
@@ -35,8 +37,9 @@
   right: 10px;
   z-index: 1;
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  box-shadow: var(--panel-sheen);
   color: var(--text);
 }

@@ -12,12 +12,13 @@
   gap: 8px;
   padding: 16px;
   border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   text-decoration: none;
   color: inherit;
 }
 
-.card:hover { border-color: var(--accent); }
+.card:hover { border-color: var(--accent); box-shadow: var(--panel-sheen), var(--glow); }
 
 .meta { color: var(--muted); font-size: 0.85rem; }

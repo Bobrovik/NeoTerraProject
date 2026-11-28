@@ -3,9 +3,9 @@ import { fadeVolume, nextPlanetTrack, planetPlaylist } from './planet-playlist'
 
 describe('planet playlist', () => {
   it('keeps the configured tracks in order and wraps after the last one', () => {
-    expect(planetPlaylist).toEqual(['/audio/track-01.mp3', '/audio/track-02.mp3', '/audio/track-03.mp3'])
+    expect(planetPlaylist).toEqual(['/audio/track-01.mp3', '/audio/track-02.mp3', '/audio/track-03.mp3', '/audio/track-04.mp3'])
     expect(nextPlanetTrack(0, planetPlaylist.length)).toBe(1)
-    expect(nextPlanetTrack(2, planetPlaylist.length)).toBe(0)
+    expect(nextPlanetTrack(3, planetPlaylist.length)).toBe(0)
     expect(nextPlanetTrack(0, 0)).toBe(0)
   })
 

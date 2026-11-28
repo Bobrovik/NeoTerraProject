@@ -30,9 +30,10 @@
   width: 260px;
   margin: 0;
   padding: 8px 10px 9px;
-  border: 1px solid rgb(142 184 212 / 45%);
-  border-radius: 8px;
-  background: rgb(8 12 16 / 78%);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   color: var(--text);
   pointer-events: none;
 }
@@ -65,13 +66,15 @@
   height: calc(100vh - 210px);
   border-radius: var(--radius);
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   background: var(--bg-sunken);
+  box-shadow: var(--panel-sheen);
 }
 
 .panel {
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   border-radius: var(--radius);
   padding: 14px;
   overflow: auto;
@@ -92,9 +95,10 @@
   left: 10px;
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgb(11 15 19 / 90%);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -102,10 +106,12 @@
 }
 
 .layersTitle {
-  padding: 0 4px;
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  color: var(--muted);
+  padding: 0 4px 4px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9fd4ef;
 }
 
 .layerRow {
@@ -122,11 +128,14 @@
   z-index: 2;
   top: 10px;
   right: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: rgb(11 15 19 / 90%);
+  border: 1px solid rgba(66, 200, 245, 0.55);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(10, 18, 26, 0.92), rgba(5, 9, 14, 0.88));
   color: var(--text);
   padding: 6px 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
   cursor: pointer;
 }
 
@@ -143,9 +152,10 @@
   width: 196px;
   margin: 0;
   padding: 8px 10px 9px;
-  border: 1px solid rgb(142 184 212 / 45%);
-  border-radius: 8px;
-  background: rgb(8 12 16 / 78%);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   color: var(--text);
   pointer-events: none;
   font-variant-numeric: tabular-nums;

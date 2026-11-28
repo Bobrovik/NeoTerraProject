@@ -5,9 +5,10 @@
   grid-template-columns: 1.4fr 1fr;
   gap: 12px;
   padding: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   border-radius: var(--radius);
-  background: var(--bg-raised);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
 }
 
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -20,9 +21,10 @@
 }
 
 .card {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--bg-raised);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   padding: 12px;
   display: flex;
   flex-direction: column;

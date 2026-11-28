@@ -3,6 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BufferAttribute, BufferGeometry, Camera, Color, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, Quaternion, SRGBColorSpace, Vector3 } from 'three'
 import { latLonToVector3 } from '../domain/geo'
+import type { AircraftCategory, AircraftState } from '../domain/aircraft'
+import { AircraftLayer } from './AircraftLayer'
+import { SatelliteLayer } from './SatelliteLayer'
 import type { CountryShade } from '../domain/country-shade'
 import { symbolTriangles, type MineralSymbol } from '../domain/mineral-symbols'
 import type { City, Vec3 } from '../domain/types'
@@ -16,7 +19,6 @@ const RADIUS = 1
 
 const countryLines = lineSegmentsFromRings(countries.flatMap((country) => country.rings), RADIUS * 1.012)
 const continentEdges = ribbonFromRings(coasts, RADIUS * 1.01, 0.003)
-
 export function GlobeView({
   cities,
   selectedId,
@@ -38,6 +40,13 @@ export function GlobeView({
   approachCityId = null,
   onApproachComplete,
   showClouds = true,
+  aircraft = [],
+  showAircraftTrails = true,
+  aircraftCategory = 'all',
+  selectedAircraftId = null,
+  onSelectAircraft,
+  selectedSatelliteId = null,
+  onSelectSatellite,
 }: {
   cities: City[]
   selectedId: string | null
@@ -59,12 +68,23 @@ export function GlobeView({
   approachCityId?: string | null
   onApproachComplete?: () => void
   showClouds?: boolean
+  aircraft?: AircraftState[]
+  showAircraftTrails?: boolean
+  aircraftCategory?: AircraftCategory | 'all'
+  selectedAircraftId?: string | null
+  onSelectAircraft?: (id: string) => void
+  selectedSatelliteId?: string | null
+  onSelectSatellite?: (id: string | null) => void
 }) {
   const [autoRotate, setAutoRotate] = useState(false)
   const inactivityTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const approachingRef = useRef(false)
   approachingRef.current = approachCityId !== null
   const approachCity = cities.find((city) => city.id === approachCityId) ?? null
+  const selectedBorder = useMemo(() => {
+    const country = countries.find((item) => item.name === selectedCountryName)
+    return country ? lineSegmentsFromRings(country.rings, RADIUS * 1.018) : null
+  }, [selectedCountryName])
   const startInactivityTimer = useCallback(() => {
     if (inactivityTimer.current !== null) {
       clearTimeout(inactivityTimer.current)
@@ -105,6 +125,7 @@ export function GlobeView({
         </EarthBoundary>
       </Suspense>
       <LineSegments positions={countryLines} color="#7f97a8" renderOrder={8} />
+      {selectedBorder ? <LineSegments positions={selectedBorder} color="#42c8f5" renderOrder={9} /> : null}
       <Ribbon positions={continentEdges} color="#f4f7fb" />
       {populationShades.length > 0 ? <CountryShadeLayer shades={populationShades} radius={RADIUS * 1.005} opacity={populationOpacity} renderOrder={2} /> : null}
       {forestShades.length > 0 ? <CountryShadeLayer shades={forestShades} radius={RADIUS * 1.009} opacity={forestOpacity} renderOrder={3} /> : null}
@@ -120,6 +141,12 @@ export function GlobeView({
       {cities.map((city) => (
         <CityBeacon key={city.id} city={city} selected={city.id === selectedId} onSelect={onSelect} />
       ))}
+      {aircraft.length > 0 ? (
+        <AircraftLayer aircraft={aircraft} showTrails={showAircraftTrails} category={aircraftCategory} selectedId={selectedAircraftId} onSelect={(id) => onSelectAircraft?.(id)} />
+      ) : null}
+      {onSelectSatellite ? (
+        <SatelliteLayer selectedId={selectedSatelliteId ?? null} onSelect={onSelectSatellite} />
+      ) : null}
       <OrbitControls enablePan={false} enabled={approachCity === null} minDistance={globeCloseDistance} maxDistance={6} autoRotate={autoRotate && approachCity === null} autoRotateSpeed={0.35} onStart={stopAutoRotate} onEnd={startInactivityTimer} />
       {approachCity && onApproachComplete ? <CityApproach city={approachCity} onComplete={onApproachComplete} /> : null}
     </Canvas>
@@ -155,7 +182,7 @@ function CityApproach({ city, onComplete }: { city: City; onComplete: () => void
   return null
 }
 
-function LineSegments({ positions, color, renderOrder = 0 }: { positions: Float32Array; color: string; renderOrder?: number }) {
+function LineSegments({ positions, color, renderOrder = 0, opacity = 1 }: { positions: Float32Array; color: string; renderOrder?: number; opacity?: number }) {
   const geometry = useMemo(() => {
     const next = new BufferGeometry()
     next.setAttribute('position', new BufferAttribute(positions, 3))
@@ -164,7 +191,7 @@ function LineSegments({ positions, color, renderOrder = 0 }: { positions: Float3
   useLayoutEffect(() => () => geometry.dispose(), [geometry])
   return (
     <lineSegments geometry={geometry} renderOrder={renderOrder} raycast={() => null}>
-      <lineBasicMaterial color={color} />
+      <lineBasicMaterial color={color} transparent={opacity < 1} opacity={opacity} />
     </lineSegments>
   )
 }
@@ -301,19 +328,23 @@ function CityBeacon({ city, selected, onSelect }: { city: City; selected: boolea
     () => new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), new Vector3(position.x, position.y, position.z).normalize()),
     [position],
   )
+  const reducedMotion = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)[0]
   useFrame(({ clock }) => {
-    const beat = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 4)
+    if (reducedMotion) {
+      return
+    }
+    const beat = 0.5 + 0.5 * Math.sin(clock.elapsedTime * (selected ? 2.2 : 1.2))
     if (core.current) {
-      const base = selected ? 1.4 : 1
-      core.current.scale.setScalar(base * (0.82 + beat * 0.36))
+      const base = selected ? 1.25 : 1
+      core.current.scale.setScalar(base * (0.92 + beat * 0.12))
       const material = core.current.material as MeshStandardMaterial
-      material.emissiveIntensity = 0.4 + beat * 0.8
+      material.emissiveIntensity = 0.35 + beat * (selected ? 0.45 : 0.2)
     }
     if (halo.current) {
-      const wave = (clock.elapsedTime % 1.5) / 1.5
-      halo.current.scale.setScalar(1 + wave * 2.6)
+      const wave = (clock.elapsedTime % 2.4) / 2.4
+      halo.current.scale.setScalar(1 + wave * (selected ? 1.8 : 1.1))
       const material = halo.current.material as MeshBasicMaterial
-      material.opacity = 0.8 * (1 - wave)
+      material.opacity = 0.45 * (1 - wave)
     }
   })
   return (

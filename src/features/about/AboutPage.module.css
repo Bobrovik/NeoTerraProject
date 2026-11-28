@@ -1,3 +1,12 @@
-.page { display: flex; flex-direction: column; gap: 12px; max-width: 70ch; }
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 70ch;
+  padding: 16px;
+  border: 1px solid var(--panel-line);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
+}
 
 .page p { line-height: 1.55; color: var(--muted); }

@@ -6,6 +6,7 @@ import { symbolPath, type MineralSymbol } from '../../domain/mineral-symbols'
 import { matchingCountryRecord, type ForestRecord, type FreshwaterRecord, type PlanetLayerId, type PlanetLayers, type PopulationRecord } from '../../domain/planet-feed'
 import controls from '../../shared/ui/controls.module.css'
 import type { RemoteFeed } from './usePlanetFeeds'
+import { HudContour } from './HudContour'
 import styles from './PlanetPage.module.css'
 
 const layerLabels: Array<{ id: PlanetLayerId; label: string }> = [
@@ -15,6 +16,7 @@ const layerLabels: Array<{ id: PlanetLayerId; label: string }> = [
   { id: 'freshwater', label: 'Freshwater' },
   { id: 'minerals', label: 'Mineral resources' },
   { id: 'population', label: 'Population' },
+  { id: 'airTraffic', label: 'Air traffic' },
 ]
 
 const conflictLegendLabels: Record<ConflictPrecision, string> = {
@@ -48,6 +50,7 @@ export function GlobeLegend({
   return (
     <div className={styles.globeLegend}>
       <div className={styles.legendBar}>
+        <HudContour kind="toolbar" />
         <LegendToggle pressed={layers.freshwater} onClick={() => onToggle('freshwater')}>
           <i className={styles.swatch} style={{ background: '#9fd0e4' }} />
           <i className={styles.swatch} style={{ background: '#1c7c9c' }} />
@@ -89,6 +92,10 @@ export function GlobeLegend({
             Clouds
           </LegendToggle>
         ) : null}
+        <LegendToggle pressed={layers.airTraffic} onClick={() => onToggle('airTraffic')}>
+          <i className={styles.swatch} style={{ background: '#f7fbff' }} />
+          Air traffic
+        </LegendToggle>
       </div>
       {layers.conflicts && conflictsOpen ? (
         <ul className={styles.legendPanel}>

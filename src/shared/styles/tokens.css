@@ -1,19 +1,26 @@
 :root {
   color-scheme: dark;
-  --bg: #101418;
-  --bg-raised: #1a2129;
-  --bg-sunken: #0c1014;
-  --line: #2c3844;
-  --text: #e8eef3;
-  --muted: #93a3b3;
-  --accent: #8eb8d4;
-  --accent-strong: #e7f2f8;
+  --bg: #030507;
+  --bg-raised: #0b1118;
+  --bg-sunken: #080d12;
+  --line: rgba(66, 200, 245, 0.28);
+  --text: #d5e0e8;
+  --muted: #8299aa;
+  --accent: #42c8f5;
+  --accent-strong: #d5e0e8;
+  --highlight: #7ee7ff;
   --good: #8fbfa8;
   --warn: #d4b483;
-  --danger: #d08a86;
-  --shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
-  --radius: 12px;
-  --font: "Segoe UI", "Helvetica Neue", sans-serif;
+  --danger: #e32636;
+  --shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  --glow: 0 0 12px rgba(66, 200, 245, 0.28);
+  --panel-line: rgba(66, 200, 245, 0.38);
+  --panel-fill:
+    radial-gradient(140px 80px at 100% 0, rgba(66, 200, 245, 0.18), transparent 72%),
+    linear-gradient(180deg, rgba(10, 20, 32, 0.94), rgba(4, 8, 14, 0.9));
+  --panel-sheen: inset 0 1px 0 rgba(126, 231, 255, 0.35);
+  --radius: 2px;
+  --font: Inter, Roboto, "Segoe UI", "Helvetica Neue", sans-serif;
   --mono: Consolas, "SFMono-Regular", ui-monospace, monospace;
   font-family: var(--font);
   background: var(--bg);
@@ -43,3 +50,42 @@ a { color: var(--accent-strong); }
 p { margin: 0; }
 
 h1, h2, h3 { font-weight: 600; letter-spacing: -0.02em; margin: 0; }
+
+h1 {
+  color: #f4f8fb;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+:root:not(:has([data-planet-terminal])) h2 {
+  color: #e7eef4;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  padding-bottom: 6px;
+  background-image: linear-gradient(90deg, #7ee7ff, rgba(66, 200, 245, 0.15) 42%, transparent 78%);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: left bottom;
+}
+
+:root:not(:has([data-planet-terminal])) h3 {
+  color: #9fd4ef;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+:root:not(:has([data-planet-terminal])) h3::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  background: #42c8f5;
+  box-shadow: 0 0 6px rgba(66, 200, 245, 0.8);
+  vertical-align: 1px;
+}

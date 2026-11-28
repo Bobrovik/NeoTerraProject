@@ -1,6 +1,7 @@
 .box {
-  border: 1px solid var(--line);
-  background: var(--bg-raised);
+  border: 1px solid var(--panel-line);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
   border-radius: var(--radius);
   padding: 20px;
   display: flex;

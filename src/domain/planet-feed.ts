@@ -1,4 +1,4 @@
-export type PlanetLayerId = 'flags' | 'conflicts' | 'forests' | 'freshwater' | 'minerals' | 'population'
+export type PlanetLayerId = 'flags' | 'conflicts' | 'forests' | 'freshwater' | 'minerals' | 'population' | 'airTraffic'
 
 export type PlanetLayers = Record<PlanetLayerId, boolean>
 
@@ -9,6 +9,7 @@ export const defaultPlanetLayers: PlanetLayers = {
   freshwater: false,
   minerals: false,
   population: false,
+  airTraffic: false,
 }
 
 export function togglePlanetLayer(layers: PlanetLayers, id: PlanetLayerId): PlanetLayers {

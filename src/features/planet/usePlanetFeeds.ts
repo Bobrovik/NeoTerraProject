@@ -9,7 +9,6 @@ import type { MineralDeposit } from '../../domain/mineral-deposits'
 import {
   cacheDecision,
   conflictMaxAgeMs,
-  defaultPlanetLayers,
   freshwaterRecords,
   hydrographyMaxAgeMs,
   joinForest,
@@ -30,7 +29,8 @@ export type RemoteFeed<T> = FeedSnapshot<T> | { status: 'idle' | 'loading' | 'un
 
 const idle = { status: 'idle' as const, current: false as const }
 
-export function usePlanetFeeds(layers: PlanetLayers, countryIso: string | null) {
+export function usePlanetFeeds(layers: PlanetLayers, countryIso: string | null, options?: { summaries?: boolean }) {
+  const summaries = options?.summaries ?? false
   const [population, setPopulation] = useState<RemoteFeed<PopulationRecord[]>>(idle)
   const [forest, setForest] = useState<RemoteFeed<ForestRecord[]>>(idle)
   const [freshwater, setFreshwater] = useState<RemoteFeed<FreshwaterRecord[]>>(idle)
@@ -38,52 +38,64 @@ export function usePlanetFeeds(layers: PlanetLayers, countryIso: string | null) 
   const [conflicts, setConflicts] = useState<RemoteFeed<ConflictFeed>>(idle)
   const [minerals, setMinerals] = useState<RemoteFeed<MineralDeposit[]>>(idle)
 
-  const populationOn = layers.population
+  const populationWanted = summaries || shouldLoadPopulation(layers, countryIso)
+  const forestWanted = summaries || layers.forests
+  const freshwaterWanted = summaries || layers.freshwater
+  const conflictsWanted = summaries || layers.conflicts
+  const mineralsWanted = summaries || layers.minerals
   useEffect(() => {
-    if (!shouldLoadPopulation({ ...defaultPlanetLayers, population: populationOn }, countryIso)) {
+    if (!populationWanted) {
       return
     }
     const controller = new AbortController()
     void loadPopulation(setPopulation, controller.signal)
     return () => controller.abort()
-  }, [populationOn, countryIso])
+  }, [populationWanted])
 
   useEffect(() => {
-    if (!layers.forests) {
+    if (!forestWanted) {
       return
     }
     const controller = new AbortController()
     void loadForest(setForest, controller.signal)
     return () => controller.abort()
-  }, [layers.forests])
+  }, [forestWanted])
+
+  useEffect(() => {
+    if (!freshwaterWanted) {
+      return
+    }
+    const controller = new AbortController()
+    void loadFreshwater(setFreshwater, controller.signal)
+    return () => controller.abort()
+  }, [freshwaterWanted])
 
   useEffect(() => {
     if (!layers.freshwater) {
       return
     }
     const controller = new AbortController()
-    void loadFreshwater(setFreshwater, controller.signal)
     void loadHydrography(setHydrography, controller.signal)
     return () => controller.abort()
   }, [layers.freshwater])
 
   useEffect(() => {
-    if (!layers.conflicts) {
+    if (!conflictsWanted) {
       return
     }
     const controller = new AbortController()
     void loadIndicatorFeed(setConflicts, 'ucdp-candidate', controller.signal, fetchConflictFeed, acceptConflict, conflictMaxAgeMs)
     return () => controller.abort()
-  }, [layers.conflicts])
+  }, [conflictsWanted])
 
   useEffect(() => {
-    if (!layers.minerals) {
+    if (!mineralsWanted) {
       return
     }
     const controller = new AbortController()
     void loadIndicatorFeed(setMinerals, 'usgs-major-deposits', controller.signal, async (fetchImpl) => ({ payload: await fetchMajorDeposits(fetchImpl) }), acceptMinerals, mineralMaxAgeMs)
     return () => controller.abort()
-  }, [layers.minerals])
+  }, [mineralsWanted])
 
   return { population, forest, freshwater, hydrography, conflicts, minerals }
 }

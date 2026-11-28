@@ -6,7 +6,7 @@
 
 .filters label:first-child { flex: 1; min-width: 220px; }
 
-.graph { width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-sunken); }
+.graph { width: 100%; overflow-x: auto; border: 1px solid var(--panel-line); border-radius: var(--radius); background: rgba(3, 7, 12, 0.72); box-shadow: var(--panel-sheen); }
 
 .graph p { margin: 12px; }
 
@@ -35,9 +35,10 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   border-radius: var(--radius);
-  background: var(--bg-raised);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
 }
 
 .notices { display: flex; flex-direction: column; gap: 6px; }

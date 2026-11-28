@@ -14,7 +14,18 @@ import { ReliabilityBadge } from '../../shared/ui/ReliabilityBadge'
 import controls from '../../shared/ui/controls.module.css'
 import { ImportCityButton } from '../city/CityFileActions'
 import { ConflictCard, ConflictLegend, CountryFacts, GlobeLegend, LayerStatus, MineralCard, MineralFilters, PlanetLayerToggles, ShadeScale } from './PlanetLayers'
+import { AirTrafficPanel } from './AirTrafficPanel'
+import { useAircraft } from './useAircraft'
+import { defaultTrailWindowMs, type AircraftCategory } from '../../domain/aircraft'
 import { PlanetMusic } from './PlanetMusic'
+import { CivilizationProgress } from './CivilizationProgress'
+import { GlobalIntelligenceFeed } from './GlobalIntelligenceFeed'
+import { PlanetStatus } from './PlanetStatus'
+import { useIntelligenceFeed } from './useIntelligenceFeed'
+import { usePlanetaryStatus } from './usePlanetaryStatus'
+import { HudContour, CanvasSkyLine } from './HudContour'
+import { SatelliteTrackPanel } from './SatelliteTrackPanel'
+import { WorldTimeButton } from './WorldTimePanel'
 import styles from './PlanetPage.module.css'
 import { usePlanetFeeds, type RemoteFeed } from './usePlanetFeeds'
 
@@ -46,13 +57,22 @@ export function PlanetPage() {
   const [formMessage, setFormMessage] = useState<string | undefined>()
   const [layers, setLayers] = useState(defaultPlanetLayers)
   const [showClouds, setShowClouds] = useState(true)
+  const [showTrails, setShowTrails] = useState(true)
+  const [trailMinutes, setTrailMinutes] = useState(defaultTrailWindowMs / 60_000)
+  const [aircraftCategory, setAircraftCategory] = useState<AircraftCategory | 'all'>('all')
+  const [selectedAircraftId, setSelectedAircraftId] = useState<string | null>(null)
+  const [selectedSatelliteId, setSelectedSatelliteId] = useState<string | null>(null)
+  const aircraftFeed = useAircraft(layers.airTraffic, trailMinutes * 60_000)
   const [countryName, setCountryName] = useState<string | null>(null)
   const [conflictId, setConflictId] = useState<string | null>(null)
   const [depositId, setDepositId] = useState<string | null>(null)
   const [mineralSelection, setMineralSelection] = useState<string[] | null>(null)
   const selected = snapshot.cities.find((city) => city.id === selectedId) ?? null
   const country = countries.find((item) => item.name === countryName) ?? null
-  const feeds = usePlanetFeeds(layers, country?.iso ?? null)
+  const feeds = usePlanetFeeds(layers, country?.iso ?? null, { summaries: true })
+  const intelligence = useIntelligenceFeed()
+  const [canvasRoot, setCanvasRoot] = useState<HTMLDivElement | null>(null)
+  const planetaryStatus = usePlanetaryStatus()
   const water = hydrographyFeatures(feeds.hydrography)
   const rivers = useMemo(() => water.filter((feature) => feature.kind === 'river').map((feature) => feature.ring), [water])
   const lakes = useMemo(() => water.filter((feature) => feature.kind === 'lake').map((feature) => feature.ring), [water])
@@ -127,6 +147,7 @@ export function PlanetPage() {
 
   return (
     <div className={styles.layout} data-planet-terminal="">
+      <CanvasSkyLine />
       <div className={styles.viewport}>
         <div className={styles.legendSlot}>
         <GlobeLegend
@@ -157,14 +178,14 @@ export function PlanetPage() {
           onToggleClouds={() => setShowClouds((current) => !current)}
         />
         </div>
-        <div className={styles.stage}>
-        <div className={styles.marks} aria-hidden="true">
-          <span>60° N</span>
-          <span>90° W</span>
-          <span>90° E</span>
-          <span>60° S</span>
+        <div className={styles.frame} ref={setCanvasRoot}>
+        <WorldTimeButton canvasRoot={canvasRoot} />
+        <div className={styles.hudStack}>
+          <PlanetStatus conflicts={feeds.conflicts} status={planetaryStatus} canvasRoot={canvasRoot} populationRecords={populationRecords} />
+          <GlobalIntelligenceFeed feed={intelligence} canvasRoot={canvasRoot} />
+          <CivilizationProgress />
         </div>
-        <PlanetMusic />
+        <div className={styles.stage}>
         <SceneBoundary>
           <GlobeView
             cities={snapshot.cities}
@@ -185,15 +206,48 @@ export function PlanetPage() {
             onSelectConflict={setConflictId}
             onSelectDeposit={setDepositId}
             showClouds={showClouds}
+            aircraft={layers.airTraffic ? aircraftFeed.aircraft : []}
+            showAircraftTrails={showTrails}
+            aircraftCategory={aircraftCategory}
+            selectedAircraftId={selectedAircraftId}
+            onSelectAircraft={setSelectedAircraftId}
+            selectedSatelliteId={selectedSatelliteId}
+            onSelectSatellite={setSelectedSatelliteId}
             approachCityId={openingCityId}
             onApproachComplete={finishApproach}
           />
         </SceneBoundary>
         </div>
+        <div className={styles.dock}>
+          <PlanetMusic />
+        </div>
+        {selectedSatelliteId ? (
+          <SatelliteTrackPanel satelliteId={selectedSatelliteId} onClose={() => setSelectedSatelliteId(null)} />
+        ) : selected ? (
+          <p className={styles.track}>
+            <span>Track</span>
+            {selected.name}
+            <span>{selected.latitude.toFixed(1)}°, {selected.longitude.toFixed(1)}°</span>
+          </p>
+        ) : null}
+        <HudContour kind="frame" />
+        </div>
       </div>
       <aside className={styles.side}>
         <p className={controls.muted}>Drag to rotate the globe. Scroll to zoom. Gold beacons are cities. Click a country name for its population. Extra layers stay off until checked.</p>
         <PlanetLayerToggles layers={layers} onToggle={(id: PlanetLayerId) => setLayers((current) => togglePlanetLayer(current, id))} />
+        {layers.airTraffic ? (
+          <AirTrafficPanel
+            feed={aircraftFeed}
+            showTrails={showTrails}
+            trailMinutes={trailMinutes}
+            category={aircraftCategory}
+            selected={aircraftFeed.aircraft.find((item) => item.id === selectedAircraftId) ?? null}
+            onShowTrails={setShowTrails}
+            onTrailMinutes={setTrailMinutes}
+            onCategory={setAircraftCategory}
+          />
+        ) : null}
         {country ? (
           <CountryFacts
             countryName={country.name}
