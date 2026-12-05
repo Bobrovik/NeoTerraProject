@@ -7,6 +7,51 @@
   align-items: flex-start;
 }
 
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: flex-start;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.group button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #9fd4ef;
+}
+
+.buildingField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+}
+
+.fieldLabel,
+.fieldHint {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.fieldHint {
+  margin: 0;
+}
+
 .stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -122,6 +167,54 @@
 }
 
 .layerEmpty { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+
+.planLayers {
+  position: absolute;
+  z-index: 2;
+  top: 46px;
+  right: 10px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(159, 212, 239, 0.45);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 180px;
+}
+
+.zoneCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.zoneTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.zoneRules {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.planCard {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  bottom: 10px;
+  width: 260px;
+  padding: 8px 10px;
+  border: 1px solid rgba(159, 212, 239, 0.45);
+  border-radius: var(--radius);
+  background: var(--panel-fill);
+  box-shadow: var(--panel-sheen);
+}
 
 .energyToggle {
   position: absolute;

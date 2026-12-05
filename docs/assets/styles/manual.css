@@ -1,0 +1,15 @@
+:root {
+  --md-primary-fg-color: #0b4f6c;
+  --md-accent-fg-color: #1493c8;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #42c8f5;
+  --md-accent-fg-color: #7ee7ff;
+  --md-default-bg-color: #0c1218;
+}
+
+.md-typeset .admonition,
+.md-typeset details {
+  border-left-width: 3px;
+}

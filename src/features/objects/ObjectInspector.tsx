@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useReadyCatalog } from '../../data/useCatalog'
 import type { LinkLimit, ObjectResourceRole } from '../../domain/balance'
+import { planFunctionLabel, planObjectReport } from '../../domain/city-plan'
 import { LOCAL_FRAME_RADIUS_METERS, localHorizontalDistance, localToGeodetic } from '../../domain/geo'
 import { createConnection, deleteConnection, updateObjectDetails } from '../../domain/layout'
 import { EnergyRatesForm } from './EnergyRatesForm'
@@ -67,6 +68,10 @@ export function ObjectInspector() {
       {hidden ? <p className={styles.hidden}>This object is hidden by the current category filter.</p> : null}
       <p>{object.description}</p>
       <p className={controls.muted}>{object.id}</p>
+      {object.resourceRefs && object.resourceRefs.length > 0 ? (
+        <p className={controls.muted}>Resources: {object.resourceRefs.join(', ')}</p>
+      ) : null}
+      <PlanPlacement plan={cityDraft?.plan} object={object} />
       <LocalPosition cityLatitude={city.latitude} cityLongitude={city.longitude} x={object.placement.position.x} y={object.placement.position.y} z={object.placement.position.z} />
       {editing ? (
         <>
@@ -75,6 +80,7 @@ export function ObjectInspector() {
             cityId={city.id}
             objectId={object.id}
             facilityType={object.facilityType}
+            categoryId={object.categoryId}
             flows={electricityFlows}
             role={cityDraft?.resourceRoles?.find((role) => role.objectId === object.id && role.resourceTypeId === 'resource:electricity')}
             limits={cityDraft?.linkLimits}
@@ -214,6 +220,38 @@ export function ObjectInspector() {
   )
 }
 
+function PlanPlacement({ plan, object }: { plan: Parameters<typeof planObjectReport>[0]; object: Parameters<typeof planObjectReport>[1] }) {
+  const report = planObjectReport(plan, object)
+  if (!plan && !report.objectFunction) {
+    return null
+  }
+  return (
+    <section className={styles.block}>
+      <h3>Plan</h3>
+      <p className={controls.muted}>
+        {report.objectFunction ? planFunctionLabel[report.objectFunction] : 'No plan function is assigned to this building.'}
+      </p>
+      {plan ? (
+        <p className={controls.muted}>
+          {report.outside
+            ? `Outside the masterplan. Sector ${report.sector ?? 0}.`
+            : `${report.ringName ?? report.ringId}. Sector ${report.sector ?? 0}. Zone ${report.zoneFunction ? planFunctionLabel[report.zoneFunction] : 'unset'}.`}
+        </p>
+      ) : (
+        <p className={controls.muted}>This city has no masterplan.</p>
+      )}
+      {report.warnings.map((warning) => <p key={warning.ruleId}>{warning.message}</p>)}
+    </section>
+  )
+}
+
+function describedRate(label: string, value: number | undefined, unit: string): string {
+  if (value === undefined) {
+    return `${label} not set`
+  }
+  return unit ? `${label} ${value} ${unit}` : `${label} ${value}`
+}
+
 function ElectricityReadout({
   role,
   flows,
@@ -228,7 +266,7 @@ function ElectricityReadout({
       <h3>Electricity</h3>
       {role ? (
         <p>
-          Production {role.produces} kWh/day. Demand {role.consumes} kWh/day. Storage {role.stores} kWh. Stored now {role.stock} kWh. Priority {role.priority}.
+          {describedRate('Production', role.produces, 'kWh/day')}. {describedRate('Demand', role.consumes, 'kWh/day')}. {describedRate('Storage', role.stores, 'kWh')}. {describedRate('Stored now', role.stock, 'kWh')}. {describedRate('Priority', role.priority, '')}.
         </p>
       ) : (
         <p>Power supply parameters not set for this object.</p>

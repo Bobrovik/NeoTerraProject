@@ -1,4 +1,5 @@
 import type { LinkLimit, ObjectResourceRole } from './balance'
+import { validateCityPlan, type CityPlan } from './city-plan'
 import { sampleElectricityRole, sampleEnergyAssumptions } from './energy-view'
 import type {
   CatalogSnapshot,
@@ -22,6 +23,8 @@ export type BuildingTemplate = {
   description: string
   size: Vec3
   representation: ObjectRepresentation
+  /** Catalog or city resource ids this template cites. Placement copies them onto the object. */
+  resourceRefs?: string[]
 }
 
 export type CityDraft = {
@@ -34,11 +37,23 @@ export type CityDraft = {
   resourceRoles?: ObjectResourceRole[]
   /** Absent means no line limits have been entered. */
   linkLimits?: LinkLimit[]
+  /** Absent means this city has no masterplan. Placement still saves. */
+  plan?: CityPlan
   /** The city as it was before the first tutorial change. A later example load or sample apply keeps this copy. */
   energyExampleBackup?: CityDraft
 }
 
 export type DraftResult = { ok: true; draft: CityDraft } | { ok: false; message: string }
+
+export function setCityPlan(draft: CityDraft, plan: CityPlan): CityDraft {
+  return { ...draft, plan }
+}
+
+export function clearCityPlan(draft: CityDraft): CityDraft {
+  const next = { ...draft }
+  delete next.plan
+  return next
+}
 
 export function snapToGrid(value: number, grid = GRID_METERS): number {
   return Math.round(value / grid) * grid
@@ -73,6 +88,7 @@ export function placeObject(draft: CityDraft, template: BuildingTemplate, x: num
       size: { ...template.size },
     },
     representation: { ...template.representation },
+    ...(template.resourceRefs && template.resourceRefs.length > 0 ? { resourceRefs: [...template.resourceRefs] } : {}),
     systemIds: [],
     metrics: [],
     reliability: {
@@ -264,15 +280,19 @@ export function setResourceRole(draft: CityDraft, role: ObjectResourceRole): Cit
   if (!draft.objects.some((object) => object.id === role.objectId)) {
     return { error: 'That object is not in this city.' }
   }
-  if (!nonNegativeRate(role.produces) || !nonNegativeRate(role.consumes) || !nonNegativeRate(role.stores) || !nonNegativeRate(role.stock)) {
+  if (!optionalRate(role.produces) || !optionalRate(role.consumes) || !optionalRate(role.stores) || !optionalRate(role.stock)) {
     return { error: 'Production, demand, and storage must be numbers of kWh per day, zero or greater.' }
   }
-  if (!Number.isFinite(role.priority)) {
+  if (role.priority !== undefined && !Number.isFinite(role.priority)) {
     return { error: 'Priority must be a number. A lower number is served first.' }
+  }
+  const stored = compactRole(role)
+  if (!stored) {
+    return { error: 'Enter at least one rate. A blank field is not zero.' }
   }
   const resourceRoles = [
     ...(draft.resourceRoles ?? []).filter((item) => item.objectId !== role.objectId || item.resourceTypeId !== role.resourceTypeId),
-    role,
+    stored,
   ]
   return { ...draft, resourceRoles }
 }
@@ -355,7 +375,7 @@ export function applySampleEnergyRates(draft: CityDraft): CityDraft | { error: s
   const backup = draft.energyExampleBackup ?? withoutEnergyBackup(draft)
   const keptRoles = (draft.resourceRoles ?? []).filter((role) => role.resourceTypeId !== 'resource:electricity')
   const sampleRoles = draft.objects.flatMap((object) => {
-    const role = sampleElectricityRole(object.id, object.facilityType)
+    const role = sampleElectricityRole(object.id, object.facilityType, object.categoryId)
     return role ? [role] : []
   })
   const keptLimits = (draft.linkLimits ?? []).filter((limit) => !electricity.some((flow) => flow.id === limit.flowId))
@@ -436,6 +456,13 @@ export function validateCityDraft(draft: CityDraft, snapshot: CatalogSnapshot): 
       issues.push(`Duplicate object id ${object.id}.`)
     }
     objectIds.add(object.id)
+    if (object.resourceRefs) {
+      for (const resourceId of object.resourceRefs) {
+        if (!resources.has(resourceId)) {
+          issues.push(`Object ${object.id} cites missing resource ${resourceId}.`)
+        }
+      }
+    }
     if (!categories.has(object.categoryId)) {
       issues.push(`Object ${object.id} uses an unknown category.`)
     }
@@ -511,6 +538,12 @@ export function validateCityDraft(draft: CityDraft, snapshot: CatalogSnapshot): 
     }
   }
 
+  if (draft.plan) {
+    for (const issue of validateCityPlan(draft.plan)) {
+      issues.push(issue)
+    }
+  }
+
   for (const road of draft.roads) {
     if (road.cityId !== draft.cityId) {
       issues.push(`Road ${road.id} is outside ${draft.cityId}.`)
@@ -581,6 +614,33 @@ function withoutEnergyBackup(draft: CityDraft): CityDraft {
 
 function nonNegativeRate(value: number): boolean {
   return Number.isFinite(value) && value >= 0
+}
+
+function optionalRate(value: number | undefined): boolean {
+  return value === undefined || nonNegativeRate(value)
+}
+
+function compactRole(role: ObjectResourceRole): ObjectResourceRole | undefined {
+  const stored: ObjectResourceRole = { objectId: role.objectId, resourceTypeId: role.resourceTypeId }
+  if (role.produces !== undefined) {
+    stored.produces = role.produces
+  }
+  if (role.consumes !== undefined) {
+    stored.consumes = role.consumes
+  }
+  if (role.stores !== undefined) {
+    stored.stores = role.stores
+  }
+  if (role.stock !== undefined) {
+    stored.stock = role.stock
+  }
+  if (role.priority !== undefined) {
+    stored.priority = role.priority
+  }
+  if (stored.produces === undefined && stored.consumes === undefined && stored.stores === undefined && stored.stock === undefined && stored.priority === undefined) {
+    return undefined
+  }
+  return stored
 }
 
 function dropRates(draft: CityDraft, removed: { objectId?: string; flowIds: ReadonlySet<string> }): CityDraft {

@@ -1,23 +1,25 @@
 import { reportCityElectricity, type CityElectricityReport, type LinkLimit, type ObjectBalance, type ObjectResourceRole } from './balance'
+import { isResidentialHabitat } from './habitat-geometry'
 import type { CityObject, ResourceFlow, Vec3 } from './types'
 
 /** Training figures. They are not measured standards and they are not written into the catalog. */
 export const sampleEnergyAssumptions = {
   sourceProducesKwh: 100,
-  habitatConsumesKwh: 40,
   workplaceConsumesKwh: 30,
   lineCapacityKwh: 100,
 } as const
 
 export type EnergyFacilityRole = 'source' | 'distribution' | 'consumer' | 'unassigned'
 
-export function energyFacilityRole(facilityType: string | undefined): EnergyFacilityRole {
+export function energyFacilityRole(facilityType: string | undefined, categoryId?: string): EnergyFacilityRole {
+  if (isResidentialHabitat({ facilityType, categoryId })) {
+    return 'consumer'
+  }
   switch (facilityType) {
     case 'energy-source':
       return 'source'
     case 'distribution-center':
       return 'distribution'
-    case 'habitat':
     case 'workshop':
     case 'production-facility':
       return 'consumer'
@@ -39,16 +41,61 @@ export function energyRoleLabel(role: EnergyFacilityRole): string {
   }
 }
 
-export function sampleElectricityRole(objectId: string, facilityType: string | undefined): ObjectResourceRole | undefined {
-  const role = energyFacilityRole(facilityType)
-  if (role === 'unassigned') {
+/** Reads one inspector field. Blank stays absent. Zero is a number. */
+export function readOptionalRate(label: string, raw: string): number | undefined | string {
+  const trimmed = raw.trim()
+  if (!trimmed) {
     return undefined
   }
-  const consumes = facilityType === 'habitat'
-    ? sampleEnergyAssumptions.habitatConsumesKwh
-    : role === 'consumer'
-      ? sampleEnergyAssumptions.workplaceConsumesKwh
-      : 0
+  const value = Number(trimmed)
+  if (!Number.isFinite(value) || value < 0) {
+    return `${label} must be a number, zero or greater. A blank field is not zero.`
+  }
+  return value
+}
+
+/** Builds a role from the energy form. Only filled fields are present. */
+export function energyRoleFromFields(
+  objectId: string,
+  fields: { produces: string; consumes: string; priority: string; stores: string; stock: string },
+): { ok: true; role: ObjectResourceRole } | { ok: false; error: string } {
+  const produces = readOptionalRate('Production', fields.produces)
+  const consumes = readOptionalRate('Demand', fields.consumes)
+  const priority = readOptionalRate('Priority', fields.priority)
+  const stores = readOptionalRate('Storage capacity', fields.stores)
+  const stock = readOptionalRate('Stored energy', fields.stock)
+  const problem = [produces, consumes, priority, stores, stock].find((value) => typeof value === 'string')
+  if (typeof problem === 'string') {
+    return { ok: false, error: problem }
+  }
+  const role: ObjectResourceRole = { objectId, resourceTypeId: 'resource:electricity' }
+  if (typeof produces === 'number') {
+    role.produces = produces
+  }
+  if (typeof consumes === 'number') {
+    role.consumes = consumes
+  }
+  if (typeof priority === 'number') {
+    role.priority = priority
+  }
+  if (typeof stores === 'number') {
+    role.stores = stores
+  }
+  if (typeof stock === 'number') {
+    role.stock = stock
+  }
+  if (role.produces === undefined && role.consumes === undefined && role.stores === undefined && role.stock === undefined && role.priority === undefined) {
+    return { ok: false, error: 'Enter at least one rate. A blank field is not zero.' }
+  }
+  return { ok: true, role }
+}
+
+export function sampleElectricityRole(objectId: string, facilityType: string | undefined, categoryId?: string): ObjectResourceRole | undefined {
+  const role = energyFacilityRole(facilityType, categoryId)
+  if (role === 'unassigned' || isResidentialHabitat({ facilityType, categoryId })) {
+    return undefined
+  }
+  const consumes = role === 'consumer' ? sampleEnergyAssumptions.workplaceConsumesKwh : 0
   const produces = role === 'source' ? sampleEnergyAssumptions.sourceProducesKwh : 0
   return {
     objectId,
@@ -61,7 +108,7 @@ export function sampleElectricityRole(objectId: string, facilityType: string | u
   }
 }
 
-export type SupplyTone = 'supplied' | 'partial' | 'deficit'
+export type SupplyTone = 'supplied' | 'partial' | 'deficit' | 'generating'
 
 export function supplyTone(item: ObjectBalance): SupplyTone | undefined {
   if (item.shortfall > 0 && item.supplied > 0) {
@@ -72,6 +119,9 @@ export function supplyTone(item: ObjectBalance): SupplyTone | undefined {
   }
   if (item.requested > 0) {
     return 'supplied'
+  }
+  if (item.produced > 0) {
+    return 'generating'
   }
   return undefined
 }
@@ -91,7 +141,7 @@ export function supplyStatusLabel(item: ObjectBalance): string {
 }
 
 export function electricitySelection(object: CityObject, report: CityElectricityReport): { title: string; lines: string[] } {
-  const role = energyRoleLabel(energyFacilityRole(object.facilityType))
+  const role = energyRoleLabel(energyFacilityRole(object.facilityType, object.categoryId))
   const lines = [`Role: ${role}`]
   if (report.status === 'not-set') {
     lines.push(report.message)
@@ -107,10 +157,10 @@ export function electricitySelection(object: CityObject, report: CityElectricity
     lines.push('This building has no electricity result.')
     return { title: object.name, lines }
   }
-  lines.push(`Demand ${item.requested} kWh/day`)
   lines.push(`Generation ${item.produced} kWh/day`)
-  lines.push(`Received ${item.supplied} kWh/day`)
-  lines.push(`Deficit ${item.shortfall} kWh/day`)
+  lines.push(`Consumption ${item.requested} kWh/day`)
+  lines.push(`Delivered ${item.supplied} kWh/day`)
+  lines.push(`Unmet demand ${item.shortfall} kWh/day`)
   lines.push(supplyStatusLabel(item))
   return { title: object.name, lines }
 }
@@ -124,6 +174,10 @@ export type EnergyLineDraw = {
   tone: EnergyLineTone
   label?: string
   animate: boolean
+}
+
+function kwh(value: number): string {
+  return String(Math.round(value * 10) / 10)
 }
 
 export function electricityLineDraws(
@@ -159,7 +213,7 @@ export function electricityLineDraws(
       from: source.placement.position,
       to: target.placement.position,
       tone,
-      label: `Sent ${link.sent}. Delivered ${link.arrived}.`,
+      label: `Capacity ${kwh(link.capacity)}. Sent ${kwh(link.sent)}. Delivered ${kwh(link.arrived)}.`,
       animate: link.inService && link.sent > 0,
     })
   }

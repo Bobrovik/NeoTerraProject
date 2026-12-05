@@ -63,7 +63,7 @@ Links are separate records. `produces` connects a source card to a resource card
 
 Five separate browser stores, plus one interface-settings record. None is a server database.
 
-- `future-city.layouts.v1` — city drafts and user cities. File versions `1 | 2`. Writes use version 2. Parse still accepts version 1.
+- `future-city.layouts.v1` — city drafts and user cities. File versions `1 | 2`. Writes use version 2. Parse still accepts version 1. An optional `plan` on a draft is the circular masterplan from `src/domain/city-plan.ts`. A draft without `plan` is unchanged.
 - City project file `future-city-project` version 1 — one city export/import. Demo ids are not overwritten. An import of a demo city becomes `city:${stem}-imported`.
 - `future-city.planet-feeds.v1` version 1 — cached planet feeds.
 - `future-city.intelligence-feed.v1` version 1 — cached global intelligence items and per-source retrieval status. The planet page requests the whitelist again 60 seconds after each attempt finishes. Whitelisted RSS and JSON sources are fetched only through the Vite `/intelligence-feed/:sourceId` forward in dev and preview.
@@ -83,7 +83,7 @@ Missing values stay absent. Do not store a missing number as zero.
 - Conflicts are UCDP candidate points through the Vite `/ucdp-feed` forward. Country-only precision is not drawn.
 - Air traffic positions, altitude, speed, and heading come from OpenSky state vectors. Between snapshots a marker coasts only for the poll interval, using the last reported speed and heading, and that coast is kept separate from the stored fixes. The trail is those reported fixes, fading toward the oldest one, and it stays inside the selected 5, 15, or 30 minute window. Markers are smaller when the camera is far from the globe. ADS-B Exchange is not used because its worldwide feed is not free. adsb.fi public queries cover at most 250 nautical miles, so they are not merged into the global layer.
 - Minerals are USGS major nonfuel deposits (OFR 2005-1294). Shape and color mark the category. Oil, natural gas, reserves, and mine status are not in that file.
-- Resource catalog types, versioned storage, a `/catalog` list, a card form, and a `/catalog/network` page. The form and the network page read and write the same catalog file. A source can record the resources it produces, and a consumer can record the resources it uses. The network draws those links and can add or delete them. A link is not a flow, and the page does not calculate a balance. No seeded cards.
+- Resource catalog types, versioned storage, a `/catalog` list, a card form, and a `/catalog/network` page. The form and the network page read and write the same catalog file. A source can record the resources it produces, and a consumer can record the resources it uses. The network draws those links and can add or delete them. A link is not a flow, and the page does not calculate a balance. No seeded cards. Built-in civilization resources live in code (`src/domain/civilization-resources.ts`) and are merged by `presentResourceCatalog` for the list and the card page. The network page keeps reading the stored file. A built-in edit is a partial override. There is no `civilization-catalog.test.ts` yet.
 - Scientific characteristics: a built-in quantity and unit library, user-defined definitions, dimension checks, and unit conversion inside the existing card sections. The pump relation `P = ρ × g × Q × H / η` is checked as a dimension identity for power. There is no hydraulic calculation.
 
 ## Current State
@@ -124,3 +124,71 @@ The working tree may contain edits outside a catalog commit. Do not fold unrelat
 The catalog is a universal library. City placement, actual stock, and current performance stay out of the card. The compact bilingual form is `src/features/catalog/CatalogCardPage.tsx`. Characteristics are chosen from the quantity library or defined by the user; they are not a fixed table of pipeline fields.
 
 Stop here. Do not start a city-instance catalog stage unless a new task asks for it. Do not seed scientific examples. Do not add a hydraulic simulator until a task asks for that calculation.
+
+The habitat slice is implemented. `template:habitat` cites `resource:electricity`, stores no consumption until the inspector saves a role, and is drawn from `habitatParts`. `isResidentialHabitat` also matches an object whose `facilityType` is absent and whose category is `category:habitat`, so the Aurora and Meridian habitats use that mesh without a rewritten record. An electricity role may omit any rate. A missing rate stays absent, and a typed zero stays zero. Do not put the training kWh back onto a habitat. `template:energy-source` is the solar facility. It cites `resource:electricity`, stores no production until the inspector saves a role, and is drawn from `solarParts`. A missing line limit is not unlimited capacity. The remaining city roadmap in `docs/city-development/roadmap.md` stays a proposal.
+
+`docs/city-development/circular-plan.md` is the circular masterplan. Bands 1 and 2 are implemented. `src/domain/city-plan.ts` holds `referenceCityPlan()` (`plan:fresco-reference`, 8 sectors, 0–1200 m), `planOverlay`, `setCellFunction`, and `planningWarnings`. `setCityPlan` stores a copy. The editor draws the overlay only when the draft has a plan and the Master plan layer is on. Create reference plan is explicit. Aurora and Meridian are not given a plan by themselves. The reference radii are NeoTerra defaults, not historical measurements. A missing plan produces no warning. Placement warnings do not block a save. Changing a cell does not change objects, roles, or flows. Commercial zoning is outside the plan. Bands 3 through 6 are still proposals. Do not generate buildings from the plan.
+
+The editor toolbar in `CityLayout` is grouped into View, File, Building, Edit, and Filter. The building list and the category filter are dropdowns. `docs/city-development/editor-workspace.md` records that grouping and the later Master plan, Infrastructure, Resources, and Analysis areas. Those areas are not in the interface yet.
+
+### City development conventions
+
+- A city object is not a catalog card. A future citation stores the card id. The card stays in `future-city.resource-catalog.v1`.
+- `ResourceType` and `ResourceFlow` stay the city-flow records. Shared ids (`resource:electricity`, `resource:potable-water`, `resource:solid-waste`) name the same thing. They do not merge the two types.
+- Requirements use the quantity library. The city draft does not grow its own unit table.
+- `sampleEnergyAssumptions` are training figures. They are not saved as user rates and they are not measurements.
+- A missing rate stays absent. Do not display it as zero.
+- Procedural city geometry stays in Three.js. Instancing and level of detail wait until many objects share a mesh.
+- A road is not a resource link. A flow line is not a solved network.
+- Electricity is the only balance function. Do not add water, materials, or waste solvers without a defined unit, interval, and tests.
+- Manual pages must say whether a city behavior is in the source or only proposed.
+
+## Documentation manual
+
+The technical manual is the MkDocs site configured by `mkdocs.yml`. Pages live in `docs/`. How to build and serve it is `docs/development/documentation.md`.
+
+On Windows, `agents.md` and `AGENTS.md` are the same path. The maintenance rules below are that file. Do not add a second root file under the other spelling. It would replace this guide.
+
+### Mandatory documentation maintenance rules
+
+1. Before modifying code, inspect the relevant pages under `docs/`.
+2. Understand which pages describe the affected functionality.
+3. After implementing or modifying functionality, update those pages.
+4. Document new classes, functions, modules, APIs, configuration options, and workflows when they are part of the change.
+5. Update architecture diagrams when system relationships or dependencies change.
+6. Update data-flow diagrams when processing or communication changes.
+7. Update screenshots when the user interface or a visual workflow changes. Do not keep a picture of a screen that no longer matches.
+8. Add a page when a new subsystem or major feature appears.
+9. Update `mkdocs.yml` when a page is added.
+10. Check and repair broken internal links.
+11. Verify that referenced source files, images, and diagrams exist.
+12. Ensure the manual describes the current implementation.
+13. Do not leave a page describing outdated behavior.
+14. Do not replace a detailed page with a superficial summary.
+15. Preserve existing pages unless an update is genuinely necessary. The earlier notes `docs/ARCHITECTURE.md`, `docs/DATA_MODEL.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`, and `docs/ru/города.md` stay unless a task updates them.
+16. Do not add a second page for functionality that already has one. Extend the existing page.
+17. Keep terminology, formatting, and diagram style consistent with the current manual. Name real files and symbols. Do not invent behavior.
+18. Add a dated entry to `docs/changelog.md` when the manual changes.
+
+### Mandatory post-task documentation workflow
+
+After a user prompt that changes application code or behavior:
+
+1. **Analyze changes.** List modified and new source files.
+2. **Identify impact.** Name the manual pages, diagrams, screenshots, and references those files affect.
+3. **Update documentation.** Edit the existing page or add one, and update `mkdocs.yml` when navigation changes.
+4. **Update visuals.** Adjust Mermaid or SVG when the relationships changed. Recapture a screenshot only after opening that screen.
+5. **Validate.** Check internal links, image paths, source references, outdated sentences, navigation entries, and Mermaid fences. Run `py -3 -m mkdocs build` when the manual changed.
+6. **Report.** State pages created, pages modified, diagrams or screenshots created or updated, validation results, and known gaps.
+
+Documentation maintenance is part of finishing a code change. If the prompt does not change application code or behavior, do not edit the manual unless the prompt asks for documentation. If the change is too large to document in the same turn, document what was finished and list the remaining gaps. Do not skip the report.
+
+### Manual conventions
+
+- The product name in prose is Future City. The package name is `future-city`. The repository is NeoTerraProject.
+- City `ResourceType` / `ResourceFlow` and catalog `CatalogCard` stay separate in every diagram and page.
+- A missing measurement is not documented as zero.
+- Built-in resource cards and built-in units are code. They are not described as rows seeded into `localStorage`.
+- `docs/ARCHITECTURE.md` is an earlier sketch. Current behavior belongs in `docs/architecture/` and `docs/core-systems/`.
+- Screenshots belong in `docs/assets/screenshots/` and are added only after the screen was actually opened.
+- Do not put MkDocs into the application `package.json` dependencies. `docs/requirements.txt` is the documentation install.

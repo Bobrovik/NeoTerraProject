@@ -71,6 +71,11 @@ export type CardDraft = {
   category: string
   subcategory: string
   summary: string
+  nameRu: string
+  resourceClass: CatalogCard['resourceClass'] | ''
+  civilization: CatalogCard['civilization'] | ''
+  verification: CatalogCard['verification'] | ''
+  applicationsText: string
   imageKind: CatalogImage['kind']
   imageUrl: string
   status: CatalogCard['status']
@@ -142,6 +147,11 @@ export function createCardDraft(input: { id: string; kind: CatalogCard['kind']; 
     category: '',
     subcategory: '',
     summary: '',
+    nameRu: '',
+    resourceClass: '',
+    civilization: '',
+    verification: '',
+    applicationsText: '',
     imageKind: 'photo',
     imageUrl: '',
     status: 'draft',
@@ -183,6 +193,11 @@ export function cardToDraft(card: CatalogCard, links: readonly CatalogLink[], li
   draft.category = card.category
   draft.subcategory = card.subcategory ?? ''
   draft.summary = card.summary
+  draft.nameRu = card.nameRu ?? ''
+  draft.resourceClass = card.resourceClass ?? ''
+  draft.civilization = card.civilization ?? ''
+  draft.verification = card.verification ?? ''
+  draft.applicationsText = (card.applications ?? []).join('\n')
   draft.imageKind = card.image?.kind ?? 'photo'
   draft.imageUrl = card.image?.url ?? ''
   draft.status = card.status
@@ -290,7 +305,20 @@ export function applyCardDraft(
     quantities: quantities.quantities,
     evidence: evidence.evidence,
   }
-  assignText(card, { subcategory: draft.subcategory })
+  assignText(card, { subcategory: draft.subcategory, nameRu: draft.nameRu })
+  if (draft.resourceClass) {
+    card.resourceClass = draft.resourceClass
+  }
+  if (draft.civilization) {
+    card.civilization = draft.civilization
+  }
+  if (draft.verification) {
+    card.verification = draft.verification
+  }
+  const applications = draft.applicationsText.split('\n').map((item) => item.trim()).filter((item) => item !== '')
+  if (applications.length > 0) {
+    card.applications = applications
+  }
   const imageUrl = draft.imageUrl.trim()
   if (imageUrl) {
     card.image = { kind: draft.imageKind, url: imageUrl }
@@ -311,7 +339,7 @@ export function applyCardDraft(
   const cards = catalog.cards.some((item) => item.id === card.id)
     ? catalog.cards.map((item) => item.id === card.id ? card : item)
     : [...catalog.cards, card]
-  return parseResourceCatalog({ version: 1, cards, links: links.links })
+  return parseResourceCatalog({ version: 1, cards, links: links.links, overrides: catalog.overrides })
 }
 
 function draftEvidence(rows: readonly EvidenceDraft[]): { ok: true; evidence: Evidence[] } | { ok: false; message: CatalogMessageCode } {
@@ -484,7 +512,10 @@ function linksForDraft(catalog: ResourceCatalog, draft: CardDraft): { ok: true; 
     if (link.role === 'produces') {
       return link.sourceId !== draft.id
     }
-    return link.consumerId !== draft.id
+    if (link.role === 'uses') {
+      return link.consumerId !== draft.id
+    }
+    return true
   })
   const resourceIds = unique(draft.kind === 'source' ? draft.producedResourceIds : draft.kind === 'consumer' ? draft.usedResourceIds : [])
   const links = [...kept]

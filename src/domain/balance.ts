@@ -1,15 +1,19 @@
 import type { ResourceFlow } from './types'
 
-/** Rates for one object and one resource over a single day. Storage is recorded and not used yet. */
+/**
+ * Rates for one object and one resource over a single day.
+ * A missing field is absent. It is not stored as zero. Storage is recorded and not used yet.
+ * The day calculation treats a missing rate as no contribution and a missing priority as 1. It does not write those stand-ins back.
+ */
 export type ObjectResourceRole = {
   objectId: string
   resourceTypeId: string
-  produces: number
-  consumes: number
-  stores: number
-  stock: number
-  /** A smaller number is served first. */
-  priority: number
+  produces?: number
+  consumes?: number
+  stores?: number
+  stock?: number
+  /** A smaller number is served first. Absent until entered. */
+  priority?: number
 }
 
 /** What one existing connection is allowed to carry. This is not a new connection. */
@@ -172,10 +176,10 @@ function validate(input: BalanceInput): BalanceRefusal | undefined {
       return { ok: false, reason: 'invalid', message: `Object ${role.objectId} has more than one rate for this resource.` }
     }
     seenRoles.add(role.objectId)
-    if (!nonNegative(role.produces) || !nonNegative(role.consumes) || !nonNegative(role.stores) || !nonNegative(role.stock)) {
+    if (!optionalRate(role.produces) || !optionalRate(role.consumes) || !optionalRate(role.stores) || !optionalRate(role.stock)) {
       return { ok: false, reason: 'invalid', message: `Rates for ${role.objectId} must be zero or greater.` }
     }
-    if (!Number.isFinite(role.priority)) {
+    if (role.priority !== undefined && !Number.isFinite(role.priority)) {
       return { ok: false, reason: 'invalid', message: `Priority for ${role.objectId} must be a finite number.` }
     }
   }
@@ -189,6 +193,10 @@ function validate(input: BalanceInput): BalanceRefusal | undefined {
 
 function nonNegative(value: number): boolean {
   return Number.isFinite(value) && value >= 0
+}
+
+function optionalRate(value: number | undefined): boolean {
+  return value === undefined || nonNegative(value)
 }
 
 function buildGraph(flows: readonly ResourceFlow[], roles: readonly ObjectResourceRole[], limits: Map<string, LinkLimit>): Map<string, NodeState> {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { demoSnapshot } from '../data/demo'
 import { parseLayout, serializeLayout } from '../data/layout-storage'
 import { reportCityElectricity } from './balance'
+import { energyRoleFromFields } from './energy-view'
 import { buildingTemplates } from './buildings'
+import { habitatElectricityResourceId } from './habitat-geometry'
 import {
   createConnection,
   deleteConnection,
@@ -24,6 +26,154 @@ import {
 import { applyStoredLayouts, createUserCity, emptyCityDraft } from './user-city'
 
 describe('layout editor', () => {
+  it('places a habitat with an electricity citation and no consumption', () => {
+    const created = createUserCity({ name: 'Harbor', cityId: 'city:harbor', latitude: 1, longitude: 2 }, new Set(['city:aurora', 'city:meridian']))
+    expect(created.ok).toBe(true)
+    if (!created.ok) {
+      return
+    }
+    const home = buildingTemplates.find((item) => item.facilityType === 'habitat')
+    expect(home).toBeDefined()
+    if (!home) {
+      return
+    }
+    const draft = placeObject(created.draft, home, 3, 5, 'object:harbor:home')
+    const placed = draft.objects.find((object) => object.id === 'object:harbor:home')
+    expect(placed?.resourceRefs).toEqual([habitatElectricityResourceId])
+    expect(placed?.placement.size).toEqual(home.size)
+    expect(draft.resourceRoles).toBeUndefined()
+    const saved = parseLayout(serializeLayout({ drafts: [draft], cities: [created.city] }), demoSnapshot)
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) {
+      return
+    }
+    expect(saved.stored.drafts[0]?.objects.find((object) => object.id === 'object:harbor:home')?.resourceRefs).toEqual([habitatElectricityResourceId])
+    const legacy = parseLayout(JSON.stringify({ version: 2, drafts: [{ cityId: 'city:aurora', objects: [], systems: [], flows: [], roads: [] }] }), demoSnapshot)
+    expect(legacy.ok).toBe(true)
+  })
+
+  it('places a solar facility without production and supplies a habitat only through an entered limit', () => {
+    const created = createUserCity({ name: 'Harbor', cityId: 'city:harbor', latitude: 1, longitude: 2 }, new Set(['city:aurora', 'city:meridian']))
+    expect(created.ok).toBe(true)
+    if (!created.ok) {
+      return
+    }
+    const source = buildingTemplates.find((item) => item.facilityType === 'energy-source')
+    const home = buildingTemplates.find((item) => item.facilityType === 'habitat')
+    expect(source && home).toBeTruthy()
+    if (!source || !home) {
+      return
+    }
+    let draft = placeObject(created.draft, source, 0, 0, 'object:harbor:solar')
+    draft = placeObject(draft, home, 16, 0, 'object:harbor:home')
+    const solar = draft.objects.find((object) => object.id === 'object:harbor:solar')
+    expect(solar?.name).toBe('Solar energy facility')
+    expect(solar?.resourceRefs).toEqual([habitatElectricityResourceId])
+    expect(solar?.placement.size).toEqual({ x: 14, y: 4, z: 10 })
+    expect(draft.resourceRoles).toBeUndefined()
+    expect(draft.flows).toEqual([])
+    const connected = createConnection(draft, {
+      flowId: 'flow:harbor:solar-home',
+      sourceObjectId: 'object:harbor:solar',
+      targetObjectId: 'object:harbor:home',
+      resourceTypeId: 'resource:electricity',
+    }, demoSnapshot.resourceTypes)
+    expect(connected.ok).toBe(true)
+    if (!connected.ok) {
+      return
+    }
+    const open = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: connected.draft.flows,
+      roles: [],
+      limits: [],
+    })
+    expect(open.status).toBe('not-set')
+    const produced = energyRoleFromFields('object:harbor:solar', { produces: '80', consumes: '', priority: '', stores: '', stock: '' })
+    const consumed = energyRoleFromFields('object:harbor:home', { produces: '', consumes: '25', priority: '', stores: '', stock: '' })
+    expect(produced.ok && consumed.ok).toBe(true)
+    if (!produced.ok || !consumed.ok) {
+      return
+    }
+    const rated = asDraft(setResourceRole(asDraft(setResourceRole(connected.draft, produced.role)), consumed.role))
+    expect(rated.resourceRoles?.find((role) => role.objectId === 'object:harbor:solar')).toEqual({
+      objectId: 'object:harbor:solar',
+      resourceTypeId: 'resource:electricity',
+      produces: 80,
+    })
+    expect(rated.flows).toHaveLength(1)
+    const missingLimit = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: rated.flows,
+      roles: rated.resourceRoles ?? [],
+      limits: [],
+    })
+    expect(missingLimit.status).toBe('unavailable')
+    const supplied = asDraft(setLinkLimit(rated, { flowId: 'flow:harbor:solar-home', capacity: 40, loss: 0, inService: true }))
+    const full = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: supplied.flows,
+      roles: supplied.resourceRoles ?? [],
+      limits: supplied.linkLimits ?? [],
+    })
+    expect(full.status).toBe('ready')
+    if (full.status !== 'ready') {
+      return
+    }
+    expect(full.balance.generated).toBe(80)
+    expect(full.balance.requested).toBe(25)
+    expect(full.balance.delivered).toBe(25)
+    expect(full.balance.shortfall).toBe(0)
+    const tight = asDraft(setLinkLimit(supplied, { flowId: 'flow:harbor:solar-home', capacity: 10, loss: 0, inService: true }))
+    const capped = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: tight.flows,
+      roles: tight.resourceRoles ?? [],
+      limits: tight.linkLimits ?? [],
+    })
+    expect(capped.status).toBe('ready')
+    if (capped.status !== 'ready') {
+      return
+    }
+    expect(capped.balance.generated).toBe(80)
+    expect(capped.balance.delivered).toBe(10)
+    expect(capped.balance.shortfall).toBe(15)
+    const zero = energyRoleFromFields('object:harbor:solar', { produces: '0', consumes: '', priority: '', stores: '', stock: '' })
+    expect(zero.ok).toBe(true)
+    if (!zero.ok) {
+      return
+    }
+    const idle = asDraft(setResourceRole(tight, zero.role))
+    expect(idle.resourceRoles?.find((role) => role.objectId === 'object:harbor:solar')?.produces).toBe(0)
+    expect(idle.resourceRoles?.find((role) => role.objectId === 'object:harbor:home')?.consumes).toBe(25)
+    const stopped = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: idle.flows,
+      roles: idle.resourceRoles ?? [],
+      limits: idle.linkLimits ?? [],
+    })
+    expect(stopped.status).toBe('ready')
+    if (stopped.status !== 'ready') {
+      return
+    }
+    expect(stopped.balance.generated).toBe(0)
+    expect(stopped.balance.delivered).toBe(0)
+    expect(stopped.balance.shortfall).toBe(25)
+    const aurora = draftFromSnapshot(demoSnapshot, 'city:aurora')
+    const meridian = draftFromSnapshot(demoSnapshot, 'city:meridian')
+    expect(aurora?.objects.find((object) => object.id === 'object:aurora:solar-field')?.facilityType).toBe('energy-source')
+    expect(aurora?.flows.map((flow) => flow.id)).toEqual(demoSnapshot.flows.filter((flow) => flow.systemId === 'system:aurora:energy').map((flow) => flow.id))
+    expect(aurora?.resourceRoles).toBeUndefined()
+    expect(meridian?.flows).toEqual([])
+    const saved = parseLayout(serializeLayout({ drafts: [rated], cities: [created.city] }), demoSnapshot)
+    expect(saved.ok).toBe(true)
+    if (!saved.ok) {
+      return
+    }
+    expect(saved.stored.drafts[0]?.resourceRoles?.find((role) => role.objectId === 'object:harbor:solar')?.produces).toBe(80)
+    expect(saved.stored.drafts[0]?.objects.find((object) => object.id === 'object:harbor:solar')?.resourceRefs).toEqual([habitatElectricityResourceId])
+  })
+
   it('snaps placement and keeps the position on the object', () => {
     const draft = draftFromSnapshot(demoSnapshot, 'city:meridian')
     expect(draft).toBeDefined()
@@ -293,6 +443,81 @@ describe('layout editor', () => {
     expect(cleared).toEqual({ cityId: 'city:aurora', objects: [], systems: [], flows: [], roads: [] })
   })
 
+  it('saves a habitat demand without filling the other rates or adding a connection', () => {
+    const draft = draftFromSnapshot(demoSnapshot, 'city:aurora')
+    expect(draft).toBeTruthy()
+    if (!draft) {
+      return
+    }
+    const demand = energyRoleFromFields('object:aurora:north-habitat', {
+      produces: '',
+      consumes: '18',
+      priority: '',
+      stores: '',
+      stock: '',
+    })
+    expect(demand.ok).toBe(true)
+    if (!demand.ok) {
+      return
+    }
+    const saved = asDraft(setResourceRole(draft, demand.role))
+    const role = saved.resourceRoles?.find((item) => item.objectId === 'object:aurora:north-habitat')
+    expect(role).toEqual({ objectId: 'object:aurora:north-habitat', resourceTypeId: 'resource:electricity', consumes: 18 })
+    expect(saved.flows.map((flow) => flow.id)).toEqual(draft.flows.map((flow) => flow.id))
+    expect(saved.objects.find((object) => object.id === 'object:aurora:north-habitat')).toEqual(draft.objects.find((object) => object.id === 'object:aurora:north-habitat'))
+    const zero = energyRoleFromFields('object:aurora:north-habitat', {
+      produces: '0',
+      consumes: '18',
+      priority: '',
+      stores: '',
+      stock: '',
+    })
+    expect(zero.ok).toBe(true)
+    if (!zero.ok) {
+      return
+    }
+    const withZero = asDraft(setResourceRole(saved, zero.role))
+    expect(withZero.resourceRoles?.find((item) => item.objectId === 'object:aurora:north-habitat')).toEqual({
+      objectId: 'object:aurora:north-habitat',
+      resourceTypeId: 'resource:electricity',
+      produces: 0,
+      consumes: 18,
+    })
+    const blank = energyRoleFromFields('object:aurora:north-habitat', { produces: '', consumes: '', priority: '', stores: '', stock: '' })
+    expect(blank).toEqual({ ok: false, error: 'Enter at least one rate. A blank field is not zero.' })
+    const reloaded = parseLayout(serializeLayout({ drafts: [withZero], cities: [] }), demoSnapshot)
+    expect(reloaded.ok).toBe(true)
+    if (!reloaded.ok) {
+      return
+    }
+    expect(reloaded.stored.drafts[0]?.resourceRoles?.find((item) => item.objectId === 'object:aurora:north-habitat')?.consumes).toBe(18)
+    expect(reloaded.stored.drafts[0]?.resourceRoles?.find((item) => item.objectId === 'object:aurora:north-habitat')?.produces).toBe(0)
+    const northLine = asDraft(setLinkLimit(withZero, { flowId: 'flow:aurora:energy:hub-north', capacity: 100, loss: 0, inService: true }))
+    const eastLine = asDraft(setLinkLimit(northLine, { flowId: 'flow:aurora:energy:hub-east', capacity: 100, loss: 0, inService: true }))
+    const workshopLine = asDraft(setLinkLimit(eastLine, { flowId: 'flow:aurora:energy:hub-workshop', capacity: 100, loss: 0, inService: true }))
+    const limited = asDraft(setLinkLimit(workshopLine, { flowId: 'flow:aurora:energy:solar-hub', capacity: 100, loss: 0, inService: true }))
+    const plant = energyRoleFromFields('object:aurora:solar-field', { produces: '100', consumes: '', priority: '1', stores: '', stock: '' })
+    expect(plant.ok).toBe(true)
+    if (!plant.ok) {
+      return
+    }
+    const supplied = asDraft(setResourceRole(limited, plant.role))
+    expect(supplied.flows).toHaveLength(draft.flows.length)
+    const report = reportCityElectricity({
+      resourceTypeId: 'resource:electricity',
+      flows: supplied.flows.filter((flow) => flow.resourceTypeId === 'resource:electricity'),
+      roles: supplied.resourceRoles ?? [],
+      limits: supplied.linkLimits ?? [],
+    })
+    expect(report.status).toBe('ready')
+    if (report.status !== 'ready') {
+      return
+    }
+    const home = report.balance.objects.find((item) => item.objectId === 'object:aurora:north-habitat')
+    expect(home?.requested).toBe(18)
+    expect(home?.supplied).toBe(18)
+  })
+
   it('saves electricity rates with the city and recalculates without storing the result', () => {
     const created = createUserCity({ name: 'Harbor', cityId: 'city:harbor', latitude: 1, longitude: 2 }, new Set(demoSnapshot.cities.map((city) => city.id)))
     expect(created.ok).toBe(true)
@@ -486,7 +711,7 @@ describe('layout editor', () => {
     expect(applied.flows.map((flow) => flow.id)).toEqual(before.flows.map((flow) => flow.id))
     expect(applied.resourceRoles?.find((role) => role.objectId === 'object:harbor:plant')).toMatchObject({ produces: 100, consumes: 0 })
     expect(applied.resourceRoles?.find((role) => role.objectId === 'object:harbor:hub')).toMatchObject({ produces: 0, consumes: 0 })
-    expect(applied.resourceRoles?.find((role) => role.objectId === 'object:harbor:home')).toMatchObject({ produces: 0, consumes: 40 })
+    expect(applied.resourceRoles?.find((role) => role.objectId === 'object:harbor:home')).toBeUndefined()
     expect(applied.resourceRoles?.some((role) => role.objectId === 'object:harbor:commons')).toBe(false)
     expect(applied.linkLimits).toEqual([{ flowId: 'flow:harbor:plant-hub', capacity: 100, loss: 0, inService: true }])
     expect(applied.energyExampleBackup?.resourceRoles).toBeUndefined()

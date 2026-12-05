@@ -5,42 +5,57 @@ import { documentKindLabel } from '../../shared/labels'
 import { ReliabilityBadge } from '../../shared/ui/ReliabilityBadge'
 import { EmptyState } from '../../shared/ui/Status'
 import controls from '../../shared/ui/controls.module.css'
+import docs from './Docs.module.css'
 import styles from './Documents.module.css'
 
-export function DocumentPage() {
+export function DocumentPage({ documentId }: { documentId?: string }) {
   const { snapshot } = useReadyCatalog()
-  const { documentId } = useParams()
-  const document = documentId ? getDocument(snapshot, documentId) : undefined
+  const params = useParams()
+  const id = documentId ?? params.documentId
+  const document = id ? getDocument(snapshot, id) : undefined
 
   if (!document) {
-    return <EmptyState title="Document not found" action={<Link to="/documents">All documents</Link>} />
+    return (
+      <>
+        <article className={docs.reading}>
+          <EmptyState title="Document not found" action={<Link to="/documents">Documentation home</Link>} />
+        </article>
+        <aside className={docs.context} aria-label="On this page" />
+      </>
+    )
   }
 
   return (
-    <article className={styles.page}>
-      <Link className={controls.ghost} to="/documents">All documents</Link>
-      <header className={styles.links}>
-        <h1>{document.title}</h1>
-        <div className={controls.row}>
-          <span className={controls.muted}>{documentKindLabel[document.kind]}</span>
-          <ReliabilityBadge reliability={document.reliability} />
-        </div>
-        {document.reliability.note ? <p className={controls.muted}>{document.reliability.note}</p> : null}
-        {document.reliability.source ? <p className={controls.muted}>Source: {document.reliability.source}</p> : null}
-      </header>
-      {document.body.split(/\n\n+/).map((paragraph) => (
-        <p key={paragraph.slice(0, 48)} className={styles.body}>{paragraph}</p>
-      ))}
-      <section className={styles.links}>
-        <h2>Linked records</h2>
-        {document.links.length === 0 ? <p className={controls.muted}>This note is not tied to one record.</p> : null}
-        {document.links.map((link) => (
-          <Link key={`${link.kind}:${link.id}`} to={hrefFor(snapshot, link)}>
-            {link.kind}: {entityLabel(snapshot, link)}
-          </Link>
+    <>
+      <article className={docs.reading}>
+        <Link className={controls.ghost} to="/documents">Documentation home</Link>
+        <header className={styles.links}>
+          <h1>{document.title}</h1>
+          <div className={controls.row}>
+            <span className={controls.muted}>{documentKindLabel[document.kind]}</span>
+            <ReliabilityBadge reliability={document.reliability} />
+          </div>
+          {document.reliability.note ? <p className={controls.muted}>{document.reliability.note}</p> : null}
+          {document.reliability.source ? <p className={controls.muted}>Source: {document.reliability.source}</p> : null}
+        </header>
+        {document.body.split(/\n\n+/).map((paragraph) => (
+          <p key={paragraph.slice(0, 48)} className={styles.body}>{paragraph}</p>
         ))}
-      </section>
-    </article>
+      </article>
+      <aside className={docs.context} aria-label="Linked records">
+        <p>Linked records</p>
+        {document.links.length === 0 ? <span className={docs.tocEmpty}>This note is not tied to one record.</span> : null}
+        <ul>
+          {document.links.map((link) => (
+            <li key={`${link.kind}:${link.id}`}>
+              <Link to={hrefFor(snapshot, link)}>
+                {link.kind}: {entityLabel(snapshot, link)}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    </>
   )
 }
 

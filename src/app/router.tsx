@@ -6,8 +6,6 @@ import { AboutPage } from '../features/about/AboutPage'
 import { CatalogCardPage } from '../features/catalog/CatalogCardPage'
 import { CatalogNetworkPage } from '../features/catalog/CatalogNetworkPage'
 import { CatalogPage } from '../features/catalog/CatalogPage'
-import { DocumentListPage } from '../features/documents/DocumentListPage'
-import { DocumentPage } from '../features/documents/DocumentPage'
 import { HomePage } from '../features/home/HomePage'
 import { NotFoundPage } from '../features/not-found/NotFoundPage'
 import { CitySummary } from '../features/objects/CitySummary'
@@ -17,6 +15,7 @@ import { TasksPage } from '../features/tasks/TasksPage'
 import { LoadingState } from '../shared/ui/Status'
 import { AppShell } from './AppShell'
 
+const DocsCenter = lazy(() => import('../features/documents/DocsCenter').then((module) => ({ default: module.DocsCenter })))
 const PlanetPage = lazy(() => import('../features/planet/PlanetPage').then((module) => ({ default: module.PlanetPage })))
 const CityLayout = lazy(() => import('../features/city/CityLayout').then((module) => ({ default: module.CityLayout })))
 const CityEditorHome = lazy(() => import('../features/city/CityEditorHome').then((module) => ({ default: module.CityEditorHome })))
@@ -57,8 +56,8 @@ export const router = createBrowserRouter([
           { path: ':cityId', children: cityRoutes('edit') },
         ],
       },
-      { path: 'documents', element: <DocumentListPage /> },
-      { path: 'documents/:documentId', element: <DocumentPage /> },
+      { path: 'documents', element: <LazyView><DocsCenter /></LazyView> },
+      { path: 'documents/*', element: <LazyView><DocsCenter /></LazyView> },
       { path: 'tasks', element: <TasksPage /> },
       { path: 'about', element: <AboutPage /> },
       { path: '*', element: <NotFoundPage /> },

@@ -1,4 +1,5 @@
 import { catalogFailure, type CatalogMessageCode } from '../domain/catalog-message'
+import { builtinResourceIds } from '../domain/civilization-resources'
 import { emptyResourceCatalog, parseResourceCatalog, type CatalogRead, type ResourceCatalog } from '../domain/resource-catalog'
 
 export const resourceCatalogStorageKey = 'future-city.resource-catalog.v1'
@@ -24,11 +25,11 @@ export function readResourceCatalog(store: CatalogStore): CatalogRead {
   } catch {
     return catalogFailure('catalog.storage.json')
   }
-  return parseResourceCatalog(parsed)
+  return parseResourceCatalog(parsed, { resourceIds: builtinResourceIds })
 }
 
 export function writeResourceCatalog(store: CatalogStore, value: unknown): { ok: true; catalog: ResourceCatalog } | { ok: false; message: CatalogMessageCode } {
-  const parsed = parseResourceCatalog(value)
+  const parsed = parseResourceCatalog(value, { resourceIds: builtinResourceIds })
   if (!parsed.ok) {
     return parsed
   }

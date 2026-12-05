@@ -82,6 +82,8 @@ export type CityObject = {
     size: Vec3
   }
   representation: ObjectRepresentation
+  /** Resource ids this object cites. Absent on older drafts. Not a consumption rate. */
+  resourceRefs?: string[]
   facilityType?: string
   systemIds: string[]
   metrics: Metric[]

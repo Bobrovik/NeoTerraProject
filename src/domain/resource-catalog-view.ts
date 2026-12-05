@@ -1,4 +1,4 @@
-import type { CardStatus, CatalogCard, CatalogCardKind, Priority, Scarcity } from './resource-catalog'
+import type { CardStatus, CatalogCard, CatalogCardKind, CivilizationModel, Priority, ResourceClass, Scarcity, ScienceVerification } from './resource-catalog'
 
 export type CatalogKindFilter = 'all' | CatalogCardKind
 
@@ -8,6 +8,10 @@ export type CatalogListQuery = {
   kind: CatalogKindFilter
   text: string
   category: string
+  subcategory: string
+  resourceClass: ResourceClass | ''
+  civilization: CivilizationModel | ''
+  verification: ScienceVerification | ''
   scarcity: Scarcity | ''
   priority: Priority | ''
   status: CardStatus | ''
@@ -43,6 +47,21 @@ export function listCatalogCards(cards: readonly CatalogCard[], query: CatalogLi
     if (query.category && card.category !== query.category) {
       return false
     }
+    if (query.subcategory && card.subcategory !== query.subcategory) {
+      return false
+    }
+    if (query.resourceClass && card.resourceClass !== query.resourceClass) {
+      return false
+    }
+    if (query.civilization && card.civilization !== query.civilization && card.civilization !== 'both' && query.civilization !== 'both') {
+      return false
+    }
+    if (query.civilization === 'both' && card.civilization !== 'both') {
+      return false
+    }
+    if (query.verification && card.verification !== query.verification) {
+      return false
+    }
     if (query.scarcity && card.scarcity !== query.scarcity) {
       return false
     }
@@ -55,7 +74,7 @@ export function listCatalogCards(cards: readonly CatalogCard[], query: CatalogLi
     if (!needle) {
       return true
     }
-    const haystack = [card.name, card.summary, card.category, card.subcategory ?? ''].join('\n').toLowerCase()
+    const haystack = [card.name, card.nameRu ?? '', card.summary, card.category, card.subcategory ?? ''].join('\n').toLowerCase()
     return haystack.includes(needle)
   })
   return [...matched].sort((left, right) => {

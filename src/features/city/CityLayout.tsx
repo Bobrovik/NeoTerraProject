@@ -7,14 +7,17 @@ import type { MapPick } from '../../domain/map-placement'
 const CityMap = lazy(() => import('./CityMap').then((module) => ({ default: module.CityMap })))
 import { useReadyCatalog } from '../../data/useCatalog'
 import { buildingTemplates } from '../../domain/buildings'
+import { planOverlay, referenceCityPlan, setCellFunction, type PlanDrawOptions } from '../../domain/city-plan'
 import {
   GRID_METERS,
   deleteObject,
   deleteRoad,
   moveObject,
   moveRoadControl,
+  clearCityPlan,
   placeObject,
   rotateObject,
+  setCityPlan,
   snapToGrid,
   upsertRoad,
 } from '../../domain/layout'
@@ -26,6 +29,7 @@ import { EmptyState, LoadingState } from '../../shared/ui/Status'
 import controls from '../../shared/ui/controls.module.css'
 import { EnergyBalancePanel } from '../systems/EnergyBalancePanel'
 import { InfrastructureLayers } from './InfrastructureLayers'
+import { PlanZoneCard } from './PlanZoneCard'
 import { ExportCityButton, ImportCityButton } from './CityFileActions'
 import { cityBasePath, parseCityView, type CityIntent } from './city-view'
 import { defaultInfrastructureLayers, flowsForLayers, linkLayerEntries, type InfrastructureLayersState } from './layers'
@@ -54,6 +58,8 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
   const [mapPick, setMapPick] = useState<MapPick | null>(null)
   const [mapMessage, setMapMessage] = useState<string | undefined>()
   const [energyView, setEnergyView] = useState(false)
+  const [planView, setPlanView] = useState<PlanDrawOptions & { plan: boolean }>({ plan: true, rings: true, sectors: true, zones: true, labels: true })
+  const [selectedPlanCell, setSelectedPlanCell] = useState<{ ringId: string; sector: number } | null>(null)
 
   const objects = useMemo(() => (city ? objectsForCity(snapshot, city.id) : []), [snapshot, city])
   const categories = city ? categoriesForCity(snapshot, city.id) : []
@@ -108,6 +114,12 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
       }
     : null
   const energyMeter = mode !== 'map' && energyView && electricityReport ? electricityReport : undefined
+  const cityPlan = cityDraft?.plan
+  const planDraw = useMemo(
+    () => (cityPlan && planView.plan && mode !== 'map' ? planOverlay(cityPlan, planView) : null),
+    [cityPlan, planView, mode],
+  )
+  const planSpan = cityPlan ? Math.max(...cityPlan.rings.map((ring) => ring.outerRadius)) : 80
 
   useEffect(() => {
     return () => {
@@ -188,41 +200,80 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
   return (
     <div className={styles.page}>
       <div className={styles.toolbar}>
-        <div className={controls.stack}>
-          <div className={controls.row} role="group" aria-label="View mode">
-            <button type="button" className={controls.toggle} aria-pressed={mode === 'overview'} onClick={() => setParam('view', null)}>Overview</button>
-            {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'layout'} onClick={() => setParam('view', 'layout')}>Layout</button> : null}
-            {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'systems'} onClick={() => setParam('view', 'systems')}>Systems</button> : null}
-            <button type="button" className={controls.toggle} aria-pressed={mode === 'map'} onClick={() => setParam('view', 'map')}>Map</button>
-          </div>
-          <div className={controls.row}>
-            {editing ? (
-              <Link className={controls.ghost} to={{ pathname: `/cities/${selectedCity.id}`, search: searchParams.toString() ? `?${searchParams}` : '' }}>Open in viewer</Link>
-            ) : (
-              <Link className={controls.ghost} to={{ pathname: objectId ? `/editor/${selectedCity.id}/objects/${objectId}` : `/editor/${selectedCity.id}`, search: searchParams.toString() ? `?${searchParams}` : '' }}>Open in editor</Link>
-            )}
-            <ExportCityButton cityId={selectedCity.id} />
-            <ImportCityButton
-              onImported={(result) => {
-                if (!result.ok) {
-                  setEditorMessage(result.message)
-                  return
-                }
-                setEditorMessage(undefined)
-                navigate(cityBasePath(editing, result.cityId))
-              }}
-            />
-          </div>
-          {editing && mode === 'map' ? (
-            <div className={controls.stack}>
-              <div className={controls.row} role="group" aria-label="Building catalog">
-                {buildingTemplates.map((item) => (
-                  <button key={item.id} type="button" className={controls.toggle} aria-pressed={templateId === item.id} onClick={() => setTemplateId(item.id)}>
-                    {item.name}
-                  </button>
-                ))}
-              </div>
-              <div className={controls.row}>
+        <div className={styles.groups}>
+          <section className={styles.group} aria-label="View">
+            <h2 className={styles.groupTitle}>View</h2>
+            <div className={controls.row} role="group" aria-label="View mode">
+              <button type="button" className={controls.toggle} aria-pressed={mode === 'overview'} onClick={() => setParam('view', null)}>Overview</button>
+              {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'layout'} onClick={() => setParam('view', 'layout')}>Layout</button> : null}
+              {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'systems'} onClick={() => setParam('view', 'systems')}>Systems</button> : null}
+              <button type="button" className={controls.toggle} aria-pressed={mode === 'map'} onClick={() => setParam('view', 'map')}>Map</button>
+            </div>
+          </section>
+          <section className={styles.group} aria-label="File">
+            <h2 className={styles.groupTitle}>File</h2>
+            <div className={controls.row}>
+              {editing ? (
+                <Link className={controls.ghost} to={{ pathname: `/cities/${selectedCity.id}`, search: searchParams.toString() ? `?${searchParams}` : '' }}>Open in viewer</Link>
+              ) : (
+                <Link className={controls.ghost} to={{ pathname: objectId ? `/editor/${selectedCity.id}/objects/${objectId}` : `/editor/${selectedCity.id}`, search: searchParams.toString() ? `?${searchParams}` : '' }}>Open in editor</Link>
+              )}
+              <ExportCityButton cityId={selectedCity.id} />
+              <ImportCityButton
+                onImported={(result) => {
+                  if (!result.ok) {
+                    setEditorMessage(result.message)
+                    return
+                  }
+                  setEditorMessage(undefined)
+                  navigate(cityBasePath(editing, result.cityId))
+                }}
+              />
+              {editing && mode === 'layout' ? (
+                <>
+                  <button type="button" className={controls.ghost} onClick={downloadLayout}>Download JSON</button>
+                  <button type="button" className={controls.ghost} onClick={() => fileRef.current?.click()}>Load JSON</button>
+                  <button type="button" className={controls.ghost} title="Removes this browser draft and shows the demo records again." onClick={() => { resetCityLayout(selectedCity.id); setEditorMessage(undefined) }}>Reset city</button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="application/json"
+                    hidden
+                    onChange={(event) => {
+                      const file = event.target.files?.[0]
+                      if (!file) {
+                        return
+                      }
+                      void file.text().then((raw) => setEditorMessage(replaceLayouts(raw)))
+                      event.target.value = ''
+                    }}
+                  />
+                </>
+              ) : null}
+            </div>
+          </section>
+          {editing && (mode === 'layout' || mode === 'map') ? (
+            <section className={styles.group} aria-label="Building">
+              <h2 className={styles.groupTitle}>Building</h2>
+              <label className={styles.buildingField}>
+                <span className={styles.fieldLabel}>Archetype</span>
+                <select
+                  className={controls.select}
+                  aria-label="Building archetype"
+                  value={templateId}
+                  onChange={(event) => {
+                    setTemplateId(event.target.value)
+                    if (mode === 'layout') {
+                      setTool('place')
+                    }
+                  }}
+                >
+                  {buildingTemplates.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+              {mode === 'map' ? (
                 <button
                   type="button"
                   className={controls.ghost}
@@ -238,19 +289,14 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
                 >
                   Place here
                 </button>
-              </div>
-            </div>
-          ) : mode === 'overview' || mode === 'systems' ? (
-            <div className={controls.row} role="group" aria-label="Categories">
-              <button type="button" className={controls.toggle} aria-pressed={!category} onClick={() => setParam('category', null)}>All</button>
-              {categories.map((item) => (
-                <button key={item.id} type="button" className={controls.toggle} aria-pressed={category === item.id} onClick={() => setParam('category', item.id)}>
-                  {item.name}
-                </button>
-              ))}
-            </div>
-          ) : editing && mode === 'layout' ? (
-            <div className={controls.stack}>
+              ) : (
+                <p className={styles.fieldHint}>Choosing a building switches to Place.</p>
+              )}
+            </section>
+          ) : null}
+          {editing && mode === 'layout' ? (
+            <section className={styles.group} aria-label="Edit" data-active-tool={tool}>
+              <h2 className={styles.groupTitle}>Edit</h2>
               <div className={controls.row} role="group" aria-label="Layout tool">
                 <button type="button" className={controls.toggle} aria-pressed={tool === 'select'} onClick={() => setTool('select')}>Select</button>
                 <button type="button" className={controls.toggle} aria-pressed={tool === 'place'} onClick={() => setTool('place')}>Place</button>
@@ -258,37 +304,39 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
                 <button type="button" className={controls.toggle} aria-pressed={camera === 'top'} onClick={() => setCamera((current) => (current === 'top' ? 'perspective' : 'top'))}>
                   {camera === 'top' ? 'Perspective' : 'Top view'}
                 </button>
-                <button type="button" className={controls.ghost} onClick={() => objectId && apply((draft) => rotateObject(draft, objectId))}>Rotate</button>
-                <button type="button" className={controls.ghost} onClick={() => removeSelection(selectedCity.id)}>Delete</button>
-                <button type="button" className={controls.ghost} onClick={() => { setActiveRoadId(null); setPendingPoints([]) }}>Finish road</button>
+                <button type="button" className={controls.ghost} disabled={!objectId} title={objectId ? 'Rotate the selected object by 90 degrees' : 'Select an object to rotate it'} onClick={() => objectId && apply((draft) => rotateObject(draft, objectId))}>Rotate</button>
+                <button type="button" className={controls.ghost} disabled={!objectId && !selectedRoadId} title={objectId || selectedRoadId ? 'Delete the selection' : 'Select an object or a road to delete it'} onClick={() => removeSelection(selectedCity.id)}>Delete</button>
+                <button type="button" className={controls.ghost} disabled={tool !== 'road'} title="Stop adding points to the road" onClick={() => { setActiveRoadId(null); setPendingPoints([]) }}>Finish road</button>
               </div>
-              <div className={controls.row} role="group" aria-label="Building catalog">
-                {buildingTemplates.map((item) => (
-                  <button key={item.id} type="button" className={controls.toggle} aria-pressed={templateId === item.id} onClick={() => { setTemplateId(item.id); setTool('place') }}>
-                    {item.name}
-                  </button>
-                ))}
-              </div>
-              <div className={controls.row}>
-                <button type="button" className={controls.ghost} onClick={downloadLayout}>Download JSON</button>
-                <button type="button" className={controls.ghost} onClick={() => fileRef.current?.click()}>Load JSON</button>
-                <button type="button" className={controls.ghost} onClick={() => { resetCityLayout(selectedCity.id); setEditorMessage(undefined) }}>Reset city</button>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="application/json"
-                  hidden
-                  onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    if (!file) {
-                      return
-                    }
-                    void file.text().then((raw) => setEditorMessage(replaceLayouts(raw)))
-                    event.target.value = ''
-                  }}
-                />
-              </div>
-            </div>
+            </section>
+          ) : null}
+          {editing && !cityPlan ? (
+            <section className={styles.group} aria-label="Master plan">
+              <h2 className={styles.groupTitle}>Master plan</h2>
+              <button type="button" className={controls.ghost} onClick={() => apply((draft) => setCityPlan(draft, referenceCityPlan()))}>
+                Create reference plan
+              </button>
+              <p className={styles.fieldHint}>Adds the reference rings only. Buildings, roads, and resource links stay as they are.</p>
+            </section>
+          ) : null}
+          {mode === 'overview' || mode === 'systems' ? (
+            <section className={styles.group} aria-label="Filter">
+              <h2 className={styles.groupTitle}>Filter</h2>
+              <label className={styles.buildingField}>
+                <span className={styles.fieldLabel}>Category</span>
+                <select
+                  className={controls.select}
+                  aria-label="Category filter"
+                  value={category ?? ''}
+                  onChange={(event) => setParam('category', event.target.value || null)}
+                >
+                  <option value="">All</option>
+                  {categories.map((item) => (
+                    <option key={item.id} value={item.id}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+            </section>
           ) : null}
         </div>
         {mode === 'systems' ? (
@@ -329,6 +377,32 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
               onToggle={(key) => setLayers((current) => ({ ...current, [key]: !current[key] }))}
             />
           )}
+          {cityPlan && mode !== 'map' ? (
+            <fieldset className={styles.planLayers}>
+              <legend className={styles.layersTitle}>Master plan</legend>
+              {([
+                ['plan', 'Plan'],
+                ['rings', 'Ring boundaries'],
+                ['sectors', 'Sector boundaries'],
+                ['zones', 'Functional zones'],
+                ['labels', 'Labels'],
+              ] as const).map(([key, label]) => (
+                <label key={key} className={styles.layerRow}>
+                  <input
+                    type="checkbox"
+                    checked={planView[key]}
+                    onChange={() => setPlanView((current) => ({ ...current, [key]: !current[key] }))}
+                  />
+                  {label}
+                </label>
+              ))}
+              {editing ? (
+                <button type="button" className={controls.ghost} title="Removes the plan record. Buildings, roads, and resource links stay." onClick={() => { setSelectedPlanCell(null); apply((draft) => clearCityPlan(draft)) }}>
+                  Remove plan
+                </button>
+              ) : null}
+            </fieldset>
+          ) : null}
           {mode === 'map' ? (
             <Suspense fallback={<LoadingState label="Loading map…" />}>
               <CityMap
@@ -405,9 +479,18 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
                 energyLines={energyLines}
                 energyTones={energyTones}
                 selectionCard={editing || energyView ? selectionCard : null}
+                planDraw={planDraw}
+                planSpan={planSpan}
+                selectedPlanCell={selectedPlanCell}
+                onSelectPlanCell={(ringId, sector) => setSelectedPlanCell({ ringId, sector })}
               />
             </SceneBoundary>
           )}
+          {!editing && cityPlan && selectedPlanCell ? (
+            <div className={styles.planCard}>
+              <PlanZoneCard plan={cityPlan} ringId={selectedPlanCell.ringId} sector={selectedPlanCell.sector} />
+            </div>
+          ) : null}
           {!editing && selectedObject && (mode === 'map' || visibleObjects.some((object) => object.id === selectedObject.id)) ? (
             <SelectionCard
               name={selectedObject.name}
@@ -420,6 +503,16 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
         {editing ? (
           <aside className={styles.panel}>
             {mode === 'systems' ? <EnergyBalancePanel cityId={selectedCity.id} /> : null}
+            {cityPlan && selectedPlanCell ? (
+              <PlanZoneCard
+                plan={cityPlan}
+                ringId={selectedPlanCell.ringId}
+                sector={selectedPlanCell.sector}
+                onFunction={(functionId) => {
+                  apply((draft) => draft.plan ? setCityPlan(draft, setCellFunction(draft.plan, selectedPlanCell.ringId, selectedPlanCell.sector, functionId)) : draft)
+                }}
+              />
+            ) : null}
             <Outlet />
           </aside>
         ) : null}
@@ -455,7 +548,11 @@ function EnergyMeter({ report }: { report: CityElectricityReport }) {
             <dd>{report.balance.requested} <span className={styles.energyUnit}>kWh</span></dd>
           </div>
           <div className={styles.energyRow}>
-            <dt><MeterIcon kind="deficit" /> Deficit</dt>
+            <dt><MeterIcon kind="delivery" /> Delivered</dt>
+            <dd>{report.balance.delivered} <span className={styles.energyUnit}>kWh</span></dd>
+          </div>
+          <div className={styles.energyRow}>
+            <dt><MeterIcon kind="deficit" /> Unmet demand</dt>
             <dd>{report.balance.shortfall} <span className={styles.energyUnit}>kWh</span></dd>
           </div>
         </dl>
@@ -470,12 +567,14 @@ function EnergyMeter({ report }: { report: CityElectricityReport }) {
   )
 }
 
-function MeterIcon({ kind }: { kind: 'production' | 'consumption' | 'deficit' }) {
+function MeterIcon({ kind }: { kind: 'production' | 'consumption' | 'delivery' | 'deficit' }) {
   const path = kind === 'production'
     ? 'M6 1.5v3M6 7.5v3M1.5 6h3M7.5 6h3M2.8 2.8l1.6 1.6M7.6 7.6l1.6 1.6M9.2 2.8 7.6 4.4M4.4 7.6 2.8 9.2'
     : kind === 'consumption'
       ? 'M6 1.2v6.2M3.4 5.2 6 7.8l2.6-2.6M2 10.2h8'
-      : 'M6 1.4 10.6 10.2H1.4L6 1.4zM6 4.6v2.8M6 8.8v.6'
+      : kind === 'delivery'
+        ? 'M1.4 6h7.2M6.4 3.6 9.2 6 6.4 8.4'
+        : 'M6 1.4 10.6 10.2H1.4L6 1.4zM6 4.6v2.8M6 8.8v.6'
   return (
     <svg className={styles.energyIcon} viewBox="0 0 12 12" aria-hidden="true">
       <path d={path} fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round" />

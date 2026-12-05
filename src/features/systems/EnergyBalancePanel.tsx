@@ -49,7 +49,7 @@ export function EnergyBalancePanel({ cityId }: { cityId: string }) {
           {confirmSample ? (
             <div className={controls.stack}>
               <p className={controls.muted}>
-                Training assumptions will replace the electricity rates and line limits in this city. Sources {sampleEnergyAssumptions.sourceProducesKwh} kWh/day, homes {sampleEnergyAssumptions.habitatConsumesKwh}, workshops {sampleEnergyAssumptions.workplaceConsumesKwh}, hubs 0 and 0, lines {sampleEnergyAssumptions.lineCapacityKwh} kWh/day with no loss and enabled. These are not measured standards. Buildings and connections stay as they are. Objects with no energy role are left blank.
+                Training assumptions will replace the electricity rates and line limits in this city. Sources {sampleEnergyAssumptions.sourceProducesKwh} kWh/day, workshops {sampleEnergyAssumptions.workplaceConsumesKwh}, hubs 0 and 0, lines {sampleEnergyAssumptions.lineCapacityKwh} kWh/day with no loss and enabled. Habitats are left blank. These are not measured standards. Buildings and connections stay as they are. Objects with no energy role are left blank.
               </p>
               <div className={controls.row}>
                 <button
@@ -57,7 +57,7 @@ export function EnergyBalancePanel({ cityId }: { cityId: string }) {
                   className={controls.button}
                   onClick={() => {
                     setConfirmSample(false)
-                    const skipped = objects.filter((object) => energyFacilityRole(object.facilityType) === 'unassigned').map((object) => object.name)
+                    const skipped = objects.filter((object) => energyFacilityRole(object.facilityType, object.categoryId) === 'unassigned').map((object) => object.name)
                     const note = skipped.length > 0 ? ` Left blank because the building type has no energy role: ${skipped.join(', ')}.` : ''
                     setExampleMessage(editCity(cityId, (current) => applySampleEnergyRates(current)) ?? `Training values applied. They are assumptions, not a real power system.${note}`)
                   }}
@@ -143,6 +143,9 @@ function nodeClass(item: ObjectBalance): string {
   }
   if (item.requested > 0) {
     return `${schematic.node} ${schematic.supplied}`
+  }
+  if (item.produced > 0) {
+    return `${schematic.node} ${schematic.generating}`
   }
   return schematic.node
 }

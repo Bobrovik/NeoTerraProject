@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { readResourceCatalog, writeResourceCatalog } from '../../data/resource-catalog-storage'
-import { deletionChoice, type CatalogCard, type CardStatus, type CatalogCardKind, type Priority, type Scarcity } from '../../domain/resource-catalog'
+import { presentResourceCatalog, isBuiltinResource } from '../../domain/civilization-catalog'
+import { civilizationTaxonomy, taxonomyLabel } from '../../domain/civilization-taxonomy'
+import { deletionChoice, type CatalogCard, type CardStatus, type CatalogCardKind, type CivilizationModel, type Priority, type ResourceClass, type Scarcity, type ScienceVerification } from '../../domain/resource-catalog'
 import {
   catalogCategories,
   countCardsByKind,
@@ -9,7 +11,8 @@ import {
   type CatalogListQuery,
   type CatalogSort,
 } from '../../domain/resource-catalog-view'
-import { kindLabel, priorities, priorityLabel, scarcities, scarcityLabel, statuses, statusLabel } from '../../shared/i18n/catalog-labels'
+import { civilizationLabel, civilizationValues, completenessLabel, kindLabel, priorities, priorityLabel, resourceClassLabel, resourceClassValues, scarcities, scarcityLabel, scienceLabel, scienceValues, statuses, statusLabel } from '../../shared/i18n/catalog-labels'
+import { catalogCompleteness } from '../../domain/resource-catalog'
 import { useI18n } from '../../shared/i18n/useI18n'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { EmptyState, ErrorState } from '../../shared/ui/Status'
@@ -22,6 +25,10 @@ const initialQuery: CatalogListQuery = {
   kind: 'all',
   text: '',
   category: '',
+  subcategory: '',
+  resourceClass: '',
+  civilization: '',
+  verification: '',
   scarcity: '',
   priority: '',
   status: '',
@@ -39,7 +46,7 @@ function KindMark({ kind }: { kind: CatalogCardKind }) {
 }
 
 export function CatalogPage() {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const [stored, setStored] = useState(() => readResourceCatalog(localStorage))
   const [query, setQuery] = useState<CatalogListQuery>(initialQuery)
   const [pending, setPending] = useState<CatalogCard | null>(null)
@@ -49,7 +56,8 @@ export function CatalogPage() {
     return <ErrorState title={t('catalog.readTitle')} detail={t(stored.message)} />
   }
 
-  const catalog = stored.catalog
+  const storedCatalog = stored.catalog
+  const catalog = presentResourceCatalog(storedCatalog)
   const counts = countCardsByKind(catalog.cards)
   const categories = catalogCategories(catalog.cards)
   const cards = listCatalogCards(catalog.cards, query)
@@ -59,7 +67,7 @@ export function CatalogPage() {
     if (!pending) {
       return
     }
-    const result = deletionChoice(choice, catalog, pending.id)
+    const result = deletionChoice(choice, storedCatalog, pending.id)
     if (!result.ok) {
       setMessage(t(result.message))
       setPending(null)
@@ -116,7 +124,37 @@ export function CatalogPage() {
           {t('catalog.category')}
           <select className={controls.select} value={query.category} onChange={(event) => update({ category: event.target.value })}>
             <option value="">{t('catalog.allCategories')}</option>
-            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+            {categories.map((category) => <option key={category} value={category}>{taxonomyLabel(category, language)}</option>)}
+          </select>
+        </label>
+        <label className={controls.stack}>
+          {t('catalog.subcategory')}
+          <select className={controls.select} value={query.subcategory} onChange={(event) => update({ subcategory: event.target.value })}>
+            <option value="">{t('catalog.allSubcategories')}</option>
+            {(civilizationTaxonomy.find((item) => item.id === query.category)?.subcategories ?? civilizationTaxonomy.flatMap((item) => item.subcategories))
+              .filter((item, index, list) => list.findIndex((other) => other.id === item.id) === index)
+              .map((item) => <option key={item.id} value={item.id}>{language === 'ru' ? item.nameRu : item.name}</option>)}
+          </select>
+        </label>
+        <label className={controls.stack}>
+          {t('catalog.resourceClass')}
+          <select className={controls.select} value={query.resourceClass} onChange={(event) => update({ resourceClass: event.target.value as ResourceClass | '' })}>
+            <option value="">{t('catalog.anyClass')}</option>
+            {resourceClassValues.map((value) => <option key={value} value={value}>{resourceClassLabel(t, value)}</option>)}
+          </select>
+        </label>
+        <label className={controls.stack}>
+          {t('catalog.civilization')}
+          <select className={controls.select} value={query.civilization} onChange={(event) => update({ civilization: event.target.value as CivilizationModel | '' })}>
+            <option value="">{t('catalog.anyCivilization')}</option>
+            {civilizationValues.map((value) => <option key={value} value={value}>{civilizationLabel(t, value)}</option>)}
+          </select>
+        </label>
+        <label className={controls.stack}>
+          {t('catalog.verification')}
+          <select className={controls.select} value={query.verification} onChange={(event) => update({ verification: event.target.value as ScienceVerification | '' })}>
+            <option value="">{t('catalog.anyVerification')}</option>
+            {scienceValues.map((value) => <option key={value} value={value}>{scienceLabel(t, value)}</option>)}
           </select>
         </label>
         <label className={controls.stack}>
@@ -162,17 +200,23 @@ export function CatalogPage() {
           {cards.map((card) => (
             <li key={card.id} className={styles.entry}>
               <Link className={styles.card} to={`/catalog/${card.id}`}>
-              <strong>{card.name.trim() || t('catalog.untitled')}</strong>
+              <strong>{(language === 'ru' && card.nameRu?.trim()) || card.name.trim() || t('catalog.untitled')}</strong>
               <div className={styles.meta}>
                 <KindMark kind={card.kind} />
-                <span>{card.category || t('catalog.noCategory')}</span>
+                <span>{card.category ? taxonomyLabel(card.category, language) : t('catalog.noCategory')}</span>
+                {card.resourceClass ? <span>{resourceClassLabel(t, card.resourceClass)}</span> : null}
+                {card.civilization ? <span>{civilizationLabel(t, card.civilization)}</span> : null}
+                {card.verification ? <span>{scienceLabel(t, card.verification)}</span> : null}
+                <span>{completenessLabel(t, catalogCompleteness(card, catalog.links))}</span>
                 <span>{scarcityLabel(t, card.scarcity)}</span>
                 <span>{priorityLabel(t, card.priority)}</span>
                 <span>{statusLabel(t, card.status)}</span>
               </div>
               {card.summary ? <p>{card.summary}</p> : null}
               </Link>
-              <button className={styles.delete} type="button" onClick={() => setPending(card)}>{t('catalog.delete')}</button>
+              {isBuiltinResource(card.id) && !storedCatalog.cards.some((item) => item.id === card.id) ? null : (
+                <button className={styles.delete} type="button" onClick={() => setPending(card)}>{t('catalog.delete')}</button>
+              )}
             </li>
           ))}
         </ul>

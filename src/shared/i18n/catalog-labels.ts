@@ -1,4 +1,4 @@
-import type { CardStatus, CatalogCardKind, CharacteristicAspect, EvidenceStudyType, EvidenceVerification, Priority, QuantityKind, Scarcity } from '../../domain/resource-catalog'
+import type { CardStatus, CatalogCardKind, CatalogCompleteness, CharacteristicAspect, CivilizationModel, EvidenceStudyType, EvidenceVerification, Priority, QuantityKind, ResourceClass, Scarcity, ScienceVerification } from '../../domain/resource-catalog'
 import type { MeasurementAccount, NetworkNoticeCode } from '../../domain/resource-network'
 import type { MessageKey } from './messages'
 
@@ -152,6 +152,55 @@ export function accountLabel(t: Translator, account: MeasurementAccount | 'energ
 export function noticeLabel(t: Translator, code: NetworkNoticeCode, name?: string): string {
   return t(noticeKeys[code], name === undefined ? undefined : { name })
 }
+
+const classKeys: Record<ResourceClass, MessageKey> = {
+  stock: 'class.stock',
+  material: 'class.material',
+  product: 'class.product',
+  infrastructure: 'class.infrastructure',
+  capacity: 'class.capacity',
+  ecosystem: 'class.ecosystem',
+  information: 'class.information',
+}
+
+const modelKeys: Record<CivilizationModel, MessageKey> = {
+  present: 'model.present',
+  future: 'model.future',
+  both: 'model.both',
+}
+
+const scienceKeys: Record<ScienceVerification, MessageKey> = {
+  unverified: 'science.unverified',
+  'partially-verified': 'science.partially-verified',
+  verified: 'science.verified',
+}
+
+const completenessKeys: Record<CatalogCompleteness, MessageKey> = {
+  identity: 'completeness.identity',
+  described: 'completeness.described',
+  linked: 'completeness.linked',
+  measured: 'completeness.measured',
+}
+
+export function resourceClassLabel(t: Translator, value: ResourceClass): string {
+  return t(classKeys[value])
+}
+
+export function civilizationLabel(t: Translator, value: CivilizationModel): string {
+  return t(modelKeys[value])
+}
+
+export function scienceLabel(t: Translator, value: ScienceVerification): string {
+  return t(scienceKeys[value])
+}
+
+export function completenessLabel(t: Translator, value: CatalogCompleteness): string {
+  return t(completenessKeys[value])
+}
+
+export const resourceClassValues = Object.keys(classKeys) as ResourceClass[]
+export const civilizationValues = Object.keys(modelKeys) as CivilizationModel[]
+export const scienceValues = Object.keys(scienceKeys) as ScienceVerification[]
 
 export const scarcities = Object.keys(scarcityKeys) as Scarcity[]
 export const priorities = Object.keys(priorityKeys) as Priority[]

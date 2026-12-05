@@ -52,9 +52,16 @@ export function inspectResourceNetwork(catalog: ResourceCatalog): NetworkNotice[
       notices.push({ level: 'error', code: 'missing-card', linkId: link.id })
       continue
     }
-    const valid = link.role === 'produces' ? from.kind === 'source' && to.kind === 'resource' : from.kind === 'consumer' && to.kind === 'resource'
+    const valid = link.role === 'produces'
+      ? from.kind === 'source' && to.kind === 'resource'
+      : link.role === 'uses'
+        ? from.kind === 'consumer' && to.kind === 'resource'
+        : from.kind === 'resource' && to.kind === 'resource'
     if (!valid) {
       notices.push({ level: 'error', code: 'wrong-kind', linkId: link.id })
+      continue
+    }
+    if (link.role === 'related' || link.role === 'depends-on') {
       continue
     }
     if (link.role === 'produces') {
@@ -159,7 +166,10 @@ export function linkEnds(link: CatalogLink): { fromId: string; toId: string } {
   if (link.role === 'produces') {
     return { fromId: link.sourceId, toId: link.resourceId }
   }
-  return { fromId: link.consumerId, toId: link.resourceId }
+  if (link.role === 'uses') {
+    return { fromId: link.consumerId, toId: link.resourceId }
+  }
+  return { fromId: link.fromId, toId: link.toId }
 }
 
 export type MeasurementAccount =

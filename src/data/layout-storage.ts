@@ -1,4 +1,5 @@
 import type { LinkLimit, ObjectResourceRole } from '../domain/balance'
+import { isCityPlan } from '../domain/city-plan'
 import { validateCityDraft, type CityDraft } from '../domain/layout'
 import type { CatalogSnapshot, City, DevelopmentStatus, ReliabilityStatus, Road } from '../domain/types'
 import { collectStoredLayoutIssues, type StoredLayouts } from '../domain/user-city'
@@ -77,6 +78,7 @@ function isDraft(value: unknown): value is CityDraft {
   const draft = value as CityDraft
   const lists = draft.resourceRoles === undefined || (Array.isArray(draft.resourceRoles) && draft.resourceRoles.every(isResourceRole))
   const limits = draft.linkLimits === undefined || (Array.isArray(draft.linkLimits) && draft.linkLimits.every(isLinkLimit))
+  const plan = draft.plan === undefined || isCityPlan(draft.plan)
   return typeof draft.cityId === 'string'
     && Array.isArray(draft.objects)
     && Array.isArray(draft.systems)
@@ -84,6 +86,7 @@ function isDraft(value: unknown): value is CityDraft {
     && Array.isArray(draft.roads)
     && lists
     && limits
+    && plan
 }
 
 function isResourceRole(value: unknown): value is ObjectResourceRole {
@@ -91,13 +94,12 @@ function isResourceRole(value: unknown): value is ObjectResourceRole {
     return false
   }
   const role = value as ObjectResourceRole
+  const rates = [role.produces, role.consumes, role.stores, role.stock]
   return typeof role.objectId === 'string'
     && typeof role.resourceTypeId === 'string'
-    && isNonNegative(role.produces)
-    && isNonNegative(role.consumes)
-    && isNonNegative(role.stores)
-    && isNonNegative(role.stock)
-    && Number.isFinite(role.priority)
+    && rates.every(isOptionalRate)
+    && (role.priority === undefined || Number.isFinite(role.priority))
+    && (rates.some(isNonNegative) || Number.isFinite(role.priority))
 }
 
 function isLinkLimit(value: unknown): value is LinkLimit {
@@ -116,6 +118,10 @@ function isLinkLimit(value: unknown): value is LinkLimit {
 
 function isNonNegative(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0
+}
+
+function isOptionalRate(value: unknown): boolean {
+  return value === undefined || isNonNegative(value)
 }
 
 function isCity(value: unknown): value is City {

@@ -1,7 +1,9 @@
 import { Link, useLocation, useParams } from 'react-router'
 import { isCityEditorPath } from '../../features/city/city-view'
+import { findManualPage } from '../../features/documents/manual-nav'
 import { getCity, getDocument, getObject, getSystem } from '../../domain/queries'
 import { readResourceCatalog } from '../../data/resource-catalog-storage'
+import { presentResourceCatalog } from '../../domain/civilization-catalog'
 import { useReadyCatalog } from '../../data/useCatalog'
 import { useI18n } from '../i18n/useI18n'
 import styles from './Breadcrumbs.module.css'
@@ -49,12 +51,26 @@ export function Breadcrumbs() {
       crumbs.push({ label: t('crumb.network') })
     } else if (cardId) {
       const read = readResourceCatalog(localStorage)
-      const card = read.ok ? read.catalog.cards.find((item) => item.id === cardId) : undefined
+      const shown = read.ok ? presentResourceCatalog(read.catalog) : undefined
+      const card = shown?.cards.find((item) => item.id === cardId)
       crumbs.push({ label: card?.name.trim() || t('crumb.card') })
     }
   } else if (location.pathname.startsWith('/documents')) {
     crumbs.push({ label: 'Documents', to: '/documents' })
-    if (document) {
+    const guidePrefix = '/documents/guide/'
+    if (location.pathname.startsWith(guidePrefix)) {
+      const pagePath = `${decodeURIComponent(location.pathname.slice(guidePrefix.length))}.md`
+      const found = findManualPage(pagePath)
+      if (found) {
+        crumbs.push({ label: found.category.title, to: `/documents#category-${found.category.id}` })
+        crumbs.push({ label: found.page.title })
+      }
+    } else if (location.pathname.length > '/documents/'.length) {
+      const note = getDocument(snapshot, decodeURIComponent(location.pathname.slice('/documents/'.length)))
+      if (note) {
+        crumbs.push({ label: note.title })
+      }
+    } else if (document) {
       crumbs.push({ label: document.title })
     }
   } else if (location.pathname.startsWith('/tasks')) {

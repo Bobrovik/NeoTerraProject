@@ -18,8 +18,11 @@ import { mergeQuantityLibraries } from '../../domain/quantity/library'
 import { needsQuantityReview } from '../../domain/quantity/legacy'
 import { CharacteristicFields } from './CharacteristicFields'
 import { QuantityLibraryContext, useQuantityLibrary } from './quantity-library-context'
-import { catalogListPath, deletionChoice, type CatalogCard, type CatalogCardKind, type CatalogLink, type CharacteristicAspect, type EvidenceStudyType, type EvidenceVerification, type MeasuredQuantity, type ResourceCatalog } from '../../domain/resource-catalog'
-import { accountLabel, aspectLabel, imageLabel, kindLabel, priorityLabel, priorities, quantityLabel, scarcityLabel, scarcities, statusLabel, statuses, studyLabel, studyTypes, verificationLabel, verifications } from '../../shared/i18n/catalog-labels'
+import { builtinPatchFromCard, builtinResource, clearBuiltinOverride, isBuiltinResource, presentResourceCatalog, saveBuiltinOverride } from '../../domain/civilization-catalog'
+import { builtinToCard } from '../../domain/civilization-resources'
+import { taxonomyLabel } from '../../domain/civilization-taxonomy'
+import { catalogCompleteness, catalogListPath, deletionChoice, type CatalogCard, type CatalogCardKind, type CatalogLink, type CharacteristicAspect, type CivilizationModel, type EvidenceStudyType, type EvidenceVerification, type MeasuredQuantity, type ResourceCatalog, type ResourceClass, type ScienceVerification } from '../../domain/resource-catalog'
+import { accountLabel, aspectLabel, civilizationLabel, civilizationValues, completenessLabel, imageLabel, kindLabel, priorityLabel, priorities, quantityLabel, resourceClassLabel, resourceClassValues, scarcityLabel, scarcities, scienceLabel, scienceValues, statusLabel, statuses, studyLabel, studyTypes, verificationLabel, verifications } from '../../shared/i18n/catalog-labels'
 import { useI18n } from '../../shared/i18n/useI18n'
 import { ConfirmDialog } from '../../shared/ui/ConfirmDialog'
 import { EmptyState, ErrorState } from '../../shared/ui/Status'
@@ -33,7 +36,7 @@ function newId(prefix: string): string {
 }
 
 export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const navigate = useNavigate()
   const { cardId } = useParams()
   const [stored, setStored] = useState(() => readResourceCatalog(localStorage))
@@ -48,8 +51,11 @@ export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
   if (!stored.ok) {
     return <ErrorState title={t('catalog.readTitle')} detail={t(stored.message)} />
   }
-  const catalog = stored.catalog
+  const storedCatalog = stored.catalog
+  const catalog = presentResourceCatalog(storedCatalog)
   const card = mode === 'existing' && cardId ? catalog.cards.find((item) => item.id === cardId) : undefined
+  const libraryRecord = card ? isBuiltinResource(card.id) && !storedCatalog.cards.some((item) => item.id === card.id) : false
+  const hasOverride = card ? (storedCatalog.overrides ?? []).some((item) => item.id === card.id) : false
   if (mode === 'existing' && !card) {
     return <EmptyState title={t('catalog.notFoundTitle')} detail={t('catalog.notFoundDetail')} />
   }
@@ -71,6 +77,35 @@ export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
 
   function save() {
     if (!stored.ok) {
+      return
+    }
+    if (isBuiltinResource(draft!.id) && !stored.catalog.cards.some((item) => item.id === draft!.id)) {
+      const view = presentResourceCatalog(stored.catalog)
+      const drafted = applyCardDraft(view, draft!, new Date().toISOString())
+      if (!drafted.ok) {
+        setMessage(t(drafted.message))
+        return
+      }
+      const nextCard = drafted.catalog.cards.find((item) => item.id === draft!.id)
+      const record = builtinResource(draft!.id)
+      if (!nextCard || !record) {
+        setMessage(t('catalog.missing-card'))
+        return
+      }
+      const storedNext = saveBuiltinOverride(stored.catalog, builtinPatchFromCard(builtinToCard(record), nextCard))
+      const written = writeResourceCatalog(localStorage, storedNext)
+      if (!written.ok) {
+        setMessage(t(written.message))
+        return
+      }
+      const shown = presentResourceCatalog(written.catalog)
+      const saved = shown.cards.find((item) => item.id === draft!.id)
+      setStored(written)
+      if (saved) {
+        setDraft(cardToDraft(saved, shown.links, library))
+      }
+      setEditing(false)
+      setMessage(undefined)
       return
     }
     const next = applyCardDraft(stored.catalog, draft!, new Date().toISOString())
@@ -116,6 +151,25 @@ export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
     navigate(catalogListPath)
   }
 
+  function restoreBuiltin() {
+    if (!stored.ok || !card) {
+      return
+    }
+    const written = writeResourceCatalog(localStorage, clearBuiltinOverride(stored.catalog, card.id))
+    if (!written.ok) {
+      setMessage(t(written.message))
+      return
+    }
+    const shown = presentResourceCatalog(written.catalog)
+    const saved = shown.cards.find((item) => item.id === card.id)
+    setStored(written)
+    if (saved) {
+      setDraft(cardToDraft(saved, shown.links, library))
+    }
+    setEditing(false)
+    setMessage(undefined)
+  }
+
   function cancel() {
     if (mode === 'new') {
       navigate('/catalog')
@@ -145,7 +199,8 @@ export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
           ) : (
             <button className={controls.button} type="button" onClick={() => setEditing(true)}>{t('card.edit')}</button>
           )}
-          {card ? <button className={styles.delete} type="button" onClick={() => setPendingDelete(true)}>{t('catalog.delete')}</button> : null}
+          {libraryRecord && hasOverride ? <button className={controls.ghost} type="button" onClick={restoreBuiltin}>{t('catalog.restore')}</button> : null}
+          {card && !libraryRecord ? <button className={styles.delete} type="button" onClick={() => setPendingDelete(true)}>{t('catalog.delete')}</button> : null}
         </div>
       </header>
       {message ? <p className={controls.error} role="alert">{message}</p> : null}
@@ -177,8 +232,9 @@ function initialDraft(mode: 'new' | 'existing', cardId: string | undefined, libr
   if (!read.ok) {
     return null
   }
-  const card = read.catalog.cards.find((item) => item.id === cardId)
-  return card ? cardToDraft(card, read.catalog.links, library) : null
+  const shown = presentResourceCatalog(read.catalog)
+  const card = shown.cards.find((item) => item.id === cardId)
+  return card ? cardToDraft(card, shown.links, library) : null
 }
 
 function CardForm({ draft, catalog, library, userLibrary, libraryMessage, onLibrary, onChange }: {
@@ -203,6 +259,29 @@ function CardForm({ draft, catalog, library, userLibrary, libraryMessage, onLibr
         <p className={controls.muted}>{t('card.basicNote')}</p>
         <div className={styles.grid}>
           <label className={`${controls.stack} ${styles.wide}`}>{t('card.name')}<input className={controls.field} value={draft.name} onChange={(event) => patch({ name: event.target.value })} /></label>
+          <label className={`${controls.stack} ${styles.wide}`}>{t('catalog.nameRu')}<input className={controls.field} value={draft.nameRu} onChange={(event) => patch({ nameRu: event.target.value })} /></label>
+          <label className={controls.stack}>
+            {t('catalog.resourceClass')}
+            <select className={controls.select} value={draft.resourceClass} onChange={(event) => patch({ resourceClass: event.target.value as ResourceClass | '' })}>
+              <option value="">{t('catalog.anyClass')}</option>
+              {resourceClassValues.map((value) => <option key={value} value={value}>{resourceClassLabel(t, value)}</option>)}
+            </select>
+          </label>
+          <label className={controls.stack}>
+            {t('catalog.civilization')}
+            <select className={controls.select} value={draft.civilization} onChange={(event) => patch({ civilization: event.target.value as CivilizationModel | '' })}>
+              <option value="">{t('catalog.anyCivilization')}</option>
+              {civilizationValues.map((value) => <option key={value} value={value}>{civilizationLabel(t, value)}</option>)}
+            </select>
+          </label>
+          <label className={controls.stack}>
+            {t('catalog.verification')}
+            <select className={controls.select} value={draft.verification} onChange={(event) => patch({ verification: event.target.value as ScienceVerification | '' })}>
+              <option value="">{t('catalog.anyVerification')}</option>
+              {scienceValues.map((value) => <option key={value} value={value}>{scienceLabel(t, value)}</option>)}
+            </select>
+          </label>
+          <label className={`${controls.stack} ${styles.wide}`}>{t('catalog.applications')}<textarea className={controls.area} value={draft.applicationsText} onChange={(event) => patch({ applicationsText: event.target.value })} /></label>
           <label className={controls.stack}>{t('card.category')}<input className={controls.field} value={draft.category} onChange={(event) => patch({ category: event.target.value })} /></label>
           <label className={controls.stack}>{t('card.subcategory')}<input className={controls.field} value={draft.subcategory} onChange={(event) => patch({ subcategory: event.target.value })} /></label>
           <label className={`${controls.stack} ${styles.wide}`}>{t('card.summary')}<textarea className={controls.area} value={draft.summary} onChange={(event) => patch({ summary: event.target.value })} /></label>
@@ -487,9 +566,11 @@ function ResourceChoices({ resources, selected, onChange, label }: { resources: 
 }
 
 function CardView({ card, links, cards, library }: { card: CatalogCard; links: CatalogLink[]; cards: CatalogCard[]; library: QuantityLibrary }) {
-  const { t } = useI18n()
+  const { t, language } = useI18n()
   const produced = links.filter((link) => link.role === 'produces' && link.sourceId === card.id)
   const used = links.filter((link) => link.role === 'uses' && link.consumerId === card.id)
+  const related = links.filter((link) => link.role === 'related' && (link.fromId === card.id || link.toId === card.id))
+  const dependencies = links.filter((link) => link.role === 'depends-on' && link.fromId === card.id)
   const nameOf = (id: string) => cards.find((item) => item.id === id)?.name.trim() || t('catalog.untitled')
   const grouped = (groups: Array<MeasuredQuantity['aspect'] | undefined>) => card.quantities.filter((quantity) => groups.includes(quantity.aspect))
   return (
@@ -497,10 +578,21 @@ function CardView({ card, links, cards, library }: { card: CatalogCard; links: C
       <section className={styles.section}>
         <h2>{t('card.basic')}</h2>
         <div className={styles.detail}>
-          <p>{kindLabel(t, card.kind)} · {card.category || t('catalog.noCategory')}{card.subcategory ? ` · ${card.subcategory}` : ''}</p>
+          <p>{kindLabel(t, card.kind)} · {card.category ? taxonomyLabel(card.category, language) : t('catalog.noCategory')}{card.subcategory ? ` · ${taxonomyLabel(card.subcategory, language)}` : ''}</p>
+          {card.nameRu ? <p>{card.nameRu}</p> : null}
           <p>{card.summary || t('card.noDescription')}</p>
+          <p>
+            {card.resourceClass ? resourceClassLabel(t, card.resourceClass) : t('catalog.anyClass')}
+            {card.civilization ? ` · ${civilizationLabel(t, card.civilization)}` : ''}
+            {card.verification ? ` · ${scienceLabel(t, card.verification)}` : ''}
+            {` · ${completenessLabel(t, catalogCompleteness(card, links))}`}
+          </p>
+          {card.civilization === 'future' ? <p>{t('catalog.conceptual')}</p> : null}
+          {card.applications && card.applications.length > 0 ? <p>{t('catalog.applications')}: {card.applications.join(', ')}</p> : null}
           <p>{scarcityLabel(t, card.scarcity)} · {priorityLabel(t, card.priority)} · {statusLabel(t, card.status)}</p>
           {card.image ? <p>{imageLabel(t, card.image.kind)}: {card.image.url}</p> : null}
+          {related.length > 0 ? <p>{t('catalog.related')}: {related.map((link) => nameOf(link.fromId === card.id ? link.toId : link.fromId)).join(', ')}</p> : null}
+          {dependencies.length > 0 ? <p>{t('catalog.dependencies')}: {dependencies.map((link) => nameOf(link.toId)).join(', ')}</p> : null}
           <p className={controls.muted}>{t('card.created')} {card.createdAt} · {t('card.modified')} {card.updatedAt}</p>
         </div>
       </section>

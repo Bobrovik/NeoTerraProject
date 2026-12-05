@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useReadyCatalog } from '../../data/useCatalog'
 import type { LinkLimit, ObjectResourceRole } from '../../domain/balance'
+import { energyRoleFromFields } from '../../domain/energy-view'
+import { isResidentialHabitat } from '../../domain/habitat-geometry'
 import { clearLinkLimit, clearResourceRole, setLinkLimit, setResourceRole } from '../../domain/layout'
 import { getObject } from '../../domain/queries'
 import type { ResourceFlow } from '../../domain/types'
@@ -13,6 +15,7 @@ export function EnergyRatesForm({
   cityId,
   objectId,
   facilityType,
+  categoryId,
   flows,
   role,
   limits,
@@ -21,18 +24,19 @@ export function EnergyRatesForm({
   cityId: string
   objectId: string
   facilityType?: string
+  categoryId?: string
   flows: ResourceFlow[]
   role: ObjectResourceRole | undefined
   limits: readonly LinkLimit[] | undefined
   editCity: ReturnType<typeof useReadyCatalog>['editCity']
 }) {
-  const networkRole = energyNetworkRole(facilityType)
+  const networkRole = energyNetworkRole(facilityType, categoryId)
   return (
     <section className={styles.block}>
       <h3>Energy balance</h3>
       <p>Role in the electricity network: {networkRole.label}.</p>
       <p className={controls.muted}>{networkRole.guidance}</p>
-      <p className={controls.muted}>An empty field means the value is not set. Type 0 only when you mean zero. Storage is saved with the city and is not used in the calculation yet.</p>
+      <p className={controls.muted}>An empty field stays unset. Type 0 only when you mean zero. Saving writes the fields you filled and leaves the blank ones absent. Storage is saved with the city and is not used in the calculation yet.</p>
       <RoleForm cityId={cityId} objectId={objectId} role={role} editCity={editCity} />
       {flows.length === 0 ? <p className={controls.muted}>No electrical connections on this object.</p> : null}
       {flows.map((flow) => (
@@ -61,11 +65,11 @@ function RoleForm({
   const [message, setMessage] = useState<string | undefined>()
 
   useEffect(() => {
-    setProduces(role ? String(role.produces) : '')
-    setConsumes(role ? String(role.consumes) : '')
-    setPriority(role ? String(role.priority) : '')
-    setStores(role ? String(role.stores) : '')
-    setStock(role ? String(role.stock) : '')
+    setProduces(rateText(role?.produces))
+    setConsumes(rateText(role?.consumes))
+    setPriority(rateText(role?.priority))
+    setStores(rateText(role?.stores))
+    setStock(rateText(role?.stock))
     setMessage(undefined)
   }, [objectId, role])
 
@@ -74,35 +78,17 @@ function RoleForm({
       className={controls.stack}
       onSubmit={(event) => {
         event.preventDefault()
-        const parsed = {
-          produces: readNumber('Production', produces),
-          consumes: readNumber('Demand', consumes),
-          priority: readNumber('Priority', priority),
-          stores: readNumber('Storage capacity', stores),
-          stock: readNumber('Stored energy', stock),
-        }
-        const problem = Object.values(parsed).find((value) => typeof value === 'string')
-        if (typeof problem === 'string') {
-          setMessage(problem)
+        const parsed = energyRoleFromFields(objectId, { produces, consumes, priority, stores, stock })
+        if (!parsed.ok) {
+          setMessage(parsed.error)
           return
         }
-        if (typeof parsed.produces !== 'number' || typeof parsed.consumes !== 'number' || typeof parsed.priority !== 'number' || typeof parsed.stores !== 'number' || typeof parsed.stock !== 'number') {
-          return
-        }
-        setMessage(editCity(cityId, (draft) => setResourceRole(draft, {
-          objectId,
-          resourceTypeId: electricityId,
-          produces: parsed.produces as number,
-          consumes: parsed.consumes as number,
-          priority: parsed.priority as number,
-          stores: parsed.stores as number,
-          stock: parsed.stock as number,
-        })) ?? 'Saved in this browser.')
+        setMessage(editCity(cityId, (draft) => setResourceRole(draft, parsed.role)) ?? 'Saved in this browser.')
       }}
     >
       <p className={controls.muted}>{role ? 'Rates are set for this object.' : 'Power supply parameters not set for this object.'}</p>
       <NumberField label="Electricity production (kWh/day)" hint="How much this object makes in one day. A home is usually 0. A plant might be 100." value={produces} onChange={setProduces} />
-      <NumberField label="Electricity demand (kWh/day)" hint="How much this object asks for in one day. A plant is usually 0. A home might be 40." value={consumes} onChange={setConsumes} />
+      <NumberField label="Electricity demand (kWh/day)" hint="How much this object asks for in one day. Leave this empty when the demand is not set. Empty is not zero." value={consumes} onChange={setConsumes} />
       <NumberField label="Supply priority (a lower number is served first)" hint="1 is served before 2. Example: 1." value={priority} onChange={setPriority} />
       <NumberField label="Storage capacity (kWh)" hint="How much could be stored. Not used by the balance yet. Example: 0 if you mean none." value={stores} onChange={setStores} />
       <NumberField label="Stored now (kWh)" hint="How much is stored today. Not used by the balance yet. Example: 0 if you mean none." value={stock} onChange={setStock} />
@@ -212,20 +198,25 @@ function NumberField({ label, hint, value, onChange }: { label: string; hint: st
   )
 }
 
-function energyNetworkRole(facilityType?: string): { label: string; guidance: string } {
+function energyNetworkRole(facilityType?: string, categoryId?: string): { label: string; guidance: string } {
+  if (isResidentialHabitat({ facilityType, categoryId })) {
+    return { label: 'Consumer', guidance: 'A home is entered as consumption. Leave production empty unless this home also generates electricity.' }
+  }
   switch (facilityType) {
     case 'energy-source':
       return { label: 'Source', guidance: 'A power plant is entered as production. Demand is usually 0 unless the plant itself uses electricity.' }
     case 'distribution-center':
       return { label: 'Distribution node', guidance: 'A hub does not make or use electricity in this example. It passes on what arrives, up to the capacity of each outgoing line. Production and demand are usually 0.' }
-    case 'habitat':
-      return { label: 'Consumer', guidance: 'A home is entered as consumption. Production is usually 0.' }
     case 'workshop':
     case 'production-facility':
       return { label: 'Consumer', guidance: 'This building uses electricity in the current balance. Enter how much it asks for. Production is usually 0.' }
     default:
       return { label: 'Not assigned by the building type', guidance: 'The catalog does not give this object an energy role. You can still enter rates. Use production for a source and demand for a user of electricity.' }
   }
+}
+
+function rateText(value: number | undefined): string {
+  return value === undefined ? '' : String(value)
 }
 
 function readNumber(label: string, raw: string): number | string {

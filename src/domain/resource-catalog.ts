@@ -16,6 +16,22 @@ export type Scarcity =
 
 export type Priority = 'P1' | 'P2' | 'P3' | 'P4'
 
+export const resourceClasses = ['stock', 'material', 'product', 'infrastructure', 'capacity', 'ecosystem', 'information'] as const
+
+export type ResourceClass = (typeof resourceClasses)[number]
+
+export const civilizationModels = ['present', 'future', 'both'] as const
+
+export type CivilizationModel = (typeof civilizationModels)[number]
+
+export const scienceVerifications = ['unverified', 'partially-verified', 'verified'] as const
+
+export type ScienceVerification = (typeof scienceVerifications)[number]
+
+export const completenessLevels = ['identity', 'described', 'linked', 'measured'] as const
+
+export type CatalogCompleteness = (typeof completenessLevels)[number]
+
 export const quantityKinds = [
   'mass',
   'volume',
@@ -135,9 +151,14 @@ export type CatalogCard = {
   id: string
   kind: CatalogCardKind
   name: string
+  nameRu?: string
   category: string
   subcategory?: string
   summary: string
+  resourceClass?: ResourceClass
+  civilization?: CivilizationModel
+  applications?: string[]
+  verification?: ScienceVerification
   image?: CatalogImage
   status: CardStatus
   scarcity: Scarcity
@@ -154,11 +175,36 @@ export type CatalogCard = {
 export type CatalogLink =
   | { id: string; role: 'produces'; sourceId: string; resourceId: string }
   | { id: string; role: 'uses'; consumerId: string; resourceId: string }
+  | { id: string; role: 'related'; fromId: string; toId: string }
+  | { id: string; role: 'depends-on'; fromId: string; toId: string }
+
+export type CatalogCardPatch = {
+  id: string
+  name?: string
+  nameRu?: string
+  category?: string
+  subcategory?: string
+  summary?: string
+  resourceClass?: ResourceClass
+  civilization?: CivilizationModel
+  applications?: string[]
+  verification?: ScienceVerification
+  status?: CardStatus
+  scarcity?: Scarcity
+  priority?: Priority
+  quantities?: MeasuredQuantity[]
+  evidence?: Evidence[]
+}
 
 export type ResourceCatalog = {
   version: typeof resourceCatalogVersion
   cards: CatalogCard[]
   links: CatalogLink[]
+  overrides?: CatalogCardPatch[]
+}
+
+export type CatalogParseContext = {
+  resourceIds?: ReadonlySet<string>
 }
 
 export type CatalogRead = { ok: true; catalog: ResourceCatalog } | { ok: false; message: CatalogMessageCode }
@@ -231,7 +277,56 @@ function linkCitesCard(link: CatalogLink, cardId: string): boolean {
   return link.consumerId === cardId || link.resourceId === cardId
 }
 
-export function parseResourceCatalog(value: unknown): CatalogRead {
+const patchFields = ['name', 'nameRu', 'category', 'subcategory', 'summary', 'resourceClass', 'civilization', 'applications', 'verification', 'status', 'scarcity', 'priority', 'quantities', 'evidence'] as const
+
+export function applyCardPatch(base: CatalogCard, patch: CatalogCardPatch): CatalogCard {
+  const next: CatalogCard = {
+    ...base,
+    quantities: base.quantities.map((item) => ({ ...item })),
+    evidence: base.evidence.map((item) => ({ ...item })),
+    applications: base.applications ? [...base.applications] : undefined,
+  }
+  const source = patch as Record<string, unknown>
+  for (const key of patchFields) {
+    if (!Object.prototype.hasOwnProperty.call(patch, key)) {
+      continue
+    }
+    if (key === 'applications') {
+      next.applications = [...(patch.applications ?? [])]
+    } else if (key === 'quantities') {
+      next.quantities = (patch.quantities ?? []).map((item) => ({ ...item }))
+    } else if (key === 'evidence') {
+      next.evidence = (patch.evidence ?? []).map((item) => ({ ...item }))
+    } else {
+      Object.assign(next, { [key]: source[key] })
+    }
+  }
+  return next
+}
+
+export function catalogCompleteness(card: CatalogCard, links: readonly CatalogLink[] = []): CatalogCompleteness {
+  const described = card.summary.trim() !== ''
+    && (card.nameRu?.trim() ?? '') !== ''
+    && card.resourceClass !== undefined
+    && card.civilization !== undefined
+    && (card.applications?.length ?? 0) > 0
+  const linked = links.some((link) => (
+    (link.role === 'related' || link.role === 'depends-on') && (link.fromId === card.id || link.toId === card.id)
+  ))
+  const measured = card.quantities.some((quantity) => quantity.value !== null || (quantity.textValue?.trim() ?? '') !== '')
+  if (measured) {
+    return 'measured'
+  }
+  if (described && linked) {
+    return 'linked'
+  }
+  if (described) {
+    return 'described'
+  }
+  return 'identity'
+}
+
+export function parseResourceCatalog(value: unknown, context: CatalogParseContext = {}): CatalogRead {
   if (!isRecord(value)) {
     return catalogFailure('catalog.not-object')
   }
@@ -254,10 +349,14 @@ export function parseResourceCatalog(value: unknown): CatalogRead {
     seenCards.add(card.card.id)
     cards.push(card.card)
   }
+  const overrides = parseOverrides(value.overrides)
+  if (!overrides.ok) {
+    return overrides
+  }
   const links: CatalogLink[] = []
   const seenLinks = new Set<string>()
   for (const entry of value.links) {
-    const link = parseLink(entry, cards)
+    const link = parseLink(entry, cards, context.resourceIds)
     if (!link.ok) {
       return link
     }
@@ -267,7 +366,11 @@ export function parseResourceCatalog(value: unknown): CatalogRead {
     seenLinks.add(link.link.id)
     links.push(link.link)
   }
-  return { ok: true, catalog: { version: resourceCatalogVersion, cards, links } }
+  const catalog: ResourceCatalog = { version: resourceCatalogVersion, cards, links }
+  if (overrides.overrides.length > 0) {
+    catalog.overrides = overrides.overrides
+  }
+  return { ok: true, catalog }
 }
 
 function parseCard(value: unknown): { ok: true; card: CatalogCard } | { ok: false; message: CatalogMessageCode } {
@@ -317,9 +420,19 @@ function parseCard(value: unknown): { ok: true; card: CatalogCard } | { ok: fals
     return image
   }
   const subcategory = readOptionalString(value, 'subcategory')
+  const nameRu = readOptionalString(value, 'nameRu')
   const legacyPlace = [readOptionalString(value, 'cityId'), readOptionalString(value, 'regionId'), readOptionalString(value, 'regionLabel')]
-  if (!subcategory.ok || legacyPlace.some((field) => !field.ok)) {
+  if (!subcategory.ok || !nameRu.ok || legacyPlace.some((field) => !field.ok)) {
     return catalogFailure('card.bad-text')
+  }
+  const applications = readStringList(value.applications)
+  if (!applications.ok) {
+    return catalogFailure('card.bad-text')
+  }
+  if ((value.resourceClass !== undefined && !isResourceClass(value.resourceClass))
+    || (value.civilization !== undefined && !isCivilization(value.civilization))
+    || (value.verification !== undefined && !isScienceVerification(value.verification))) {
+    return catalogFailure('card.bad-classification')
   }
   const card: CatalogCard = {
     id,
@@ -336,7 +449,12 @@ function parseCard(value: unknown): { ok: true; card: CatalogCard } | { ok: fals
     evidence: evidence.evidence,
   }
   assignOptional(card, {
+    nameRu: nameRu.value,
     subcategory: subcategory.value,
+    resourceClass: isResourceClass(value.resourceClass) ? value.resourceClass : undefined,
+    civilization: isCivilization(value.civilization) ? value.civilization : undefined,
+    applications: applications.values,
+    verification: isScienceVerification(value.verification) ? value.verification : undefined,
     image: image.image,
     accounts: accounts.accounts,
     sourceProfile: sourceProfile.profile,
@@ -345,17 +463,134 @@ function parseCard(value: unknown): { ok: true; card: CatalogCard } | { ok: fals
   return { ok: true, card }
 }
 
-function parseLink(value: unknown, cards: CatalogCard[]): { ok: true; link: CatalogLink } | { ok: false; message: CatalogMessageCode } {
-  if (!isRecord(value) || (value.role !== 'produces' && value.role !== 'uses')) {
+function parseOverrides(value: unknown): { ok: true; overrides: CatalogCardPatch[] } | { ok: false; message: CatalogMessageCode } {
+  if (value === undefined) {
+    return { ok: true, overrides: [] }
+  }
+  if (!Array.isArray(value)) {
+    return catalogFailure('catalog.bad-override')
+  }
+  const overrides: CatalogCardPatch[] = []
+  const seen = new Set<string>()
+  for (const entry of value) {
+    const patch = parseOverride(entry)
+    if (!patch.ok) {
+      return patch
+    }
+    if (seen.has(patch.patch.id)) {
+      return catalogFailure('catalog.repeat-card')
+    }
+    seen.add(patch.patch.id)
+    overrides.push(patch.patch)
+  }
+  return { ok: true, overrides }
+}
+
+function parseOverride(value: unknown): { ok: true; patch: CatalogCardPatch } | { ok: false; message: CatalogMessageCode } {
+  if (!isRecord(value)) {
+    return catalogFailure('catalog.bad-override')
+  }
+  const id = readId(value.id)
+  if (!id) {
+    return catalogFailure('catalog.bad-override')
+  }
+  const patch: CatalogCardPatch = { id }
+  const textKeys = ['name', 'nameRu', 'category', 'subcategory', 'summary'] as const
+  for (const key of textKeys) {
+    if (!(key in value)) {
+      continue
+    }
+    if (typeof value[key] !== 'string') {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch[key] = value[key]
+  }
+  if ('resourceClass' in value) {
+    if (!isResourceClass(value.resourceClass)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.resourceClass = value.resourceClass
+  }
+  if ('civilization' in value) {
+    if (!isCivilization(value.civilization)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.civilization = value.civilization
+  }
+  if ('verification' in value) {
+    if (!isScienceVerification(value.verification)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.verification = value.verification
+  }
+  if ('status' in value) {
+    if (!isCardStatus(value.status)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.status = value.status
+  }
+  if ('scarcity' in value) {
+    if (!isScarcity(value.scarcity)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.scarcity = value.scarcity
+  }
+  if ('priority' in value) {
+    if (!isPriority(value.priority)) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.priority = value.priority
+  }
+  if ('applications' in value) {
+    const applications = readStringList(value.applications)
+    if (!applications.ok || !applications.values) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.applications = applications.values
+  }
+  const evidence = 'evidence' in value ? parseEvidenceList(value.evidence) : { ok: true as const, evidence: undefined, ids: new Set<string>() }
+  if (!evidence.ok) {
+    return catalogFailure('catalog.bad-override')
+  }
+  if (evidence.evidence) {
+    patch.evidence = evidence.evidence
+  }
+  if ('quantities' in value) {
+    const quantities = parseQuantityList(value.quantities, evidence.ids)
+    if (!quantities.ok) {
+      return catalogFailure('catalog.bad-override')
+    }
+    patch.quantities = quantities.quantities
+  }
+  return { ok: true, patch }
+}
+
+function parseLink(value: unknown, cards: CatalogCard[], knownResourceIds?: ReadonlySet<string>): { ok: true; link: CatalogLink } | { ok: false; message: CatalogMessageCode } {
+  if (!isRecord(value) || (value.role !== 'produces' && value.role !== 'uses' && value.role !== 'related' && value.role !== 'depends-on')) {
     return catalogFailure('link.role')
   }
   const id = readId(value.id)
+  if (!id) {
+    return catalogFailure('link.missing-id')
+  }
+  if (value.role === 'related' || value.role === 'depends-on') {
+    const fromId = readId(value.fromId)
+    const toId = readId(value.toId)
+    if (!fromId || !toId) {
+      return catalogFailure('link.missing-id')
+    }
+    if (!isKnownResource(cards, fromId, knownResourceIds) || !isKnownResource(cards, toId, knownResourceIds)) {
+      return catalogFailure('link.missing-peer')
+    }
+    return { ok: true, link: { id, role: value.role, fromId, toId } }
+  }
   const resourceId = readId(value.resourceId)
-  if (!id || !resourceId) {
+  if (!resourceId) {
     return catalogFailure('link.missing-id')
   }
   const resource = cards.find((card) => card.id === resourceId)
-  if (!resource || resource.kind !== 'resource') {
+  const knownResource = knownResourceIds?.has(resourceId) === true
+  if ((!resource || resource.kind !== 'resource') && !knownResource) {
     return catalogFailure('link.missing-resource')
   }
   if (value.role === 'produces') {
@@ -758,6 +993,36 @@ function isScarcity(value: unknown): value is Scarcity {
 
 function isPriority(value: unknown): value is Priority {
   return value === 'P1' || value === 'P2' || value === 'P3' || value === 'P4'
+}
+
+function isResourceClass(value: unknown): value is ResourceClass {
+  return typeof value === 'string' && (resourceClasses as readonly string[]).includes(value)
+}
+
+function isCivilization(value: unknown): value is CivilizationModel {
+  return typeof value === 'string' && (civilizationModels as readonly string[]).includes(value)
+}
+
+function isScienceVerification(value: unknown): value is ScienceVerification {
+  return typeof value === 'string' && (scienceVerifications as readonly string[]).includes(value)
+}
+
+function isKnownResource(cards: readonly CatalogCard[], id: string, knownResourceIds?: ReadonlySet<string>): boolean {
+  const card = cards.find((item) => item.id === id)
+  if (card) {
+    return card.kind === 'resource'
+  }
+  return knownResourceIds?.has(id) === true
+}
+
+function readStringList(value: unknown): { ok: true; values?: string[] } | { ok: false } {
+  if (value === undefined) {
+    return { ok: true }
+  }
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    return { ok: false }
+  }
+  return { ok: true, values: value }
 }
 
 function isQuantityKind(value: unknown): value is QuantityKind {

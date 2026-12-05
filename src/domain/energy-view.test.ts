@@ -45,7 +45,9 @@ describe('electricity selection text', () => {
         }],
       },
     })
-    expect(ready.lines).toContain('Received 20 kWh/day')
+    expect(ready.lines).toContain('Delivered 20 kWh/day')
+    expect(ready.lines).toContain('Generation 0 kWh/day')
+    expect(ready.lines).toContain('Unmet demand 20 kWh/day')
     expect(ready.lines).toContain('Partially supplied')
     expect(electricityTones({
       status: 'ready',
@@ -121,6 +123,6 @@ describe('electricity selection text', () => {
         }],
       },
     })
-    expect(limited[0]).toMatchObject({ tone: 'limited', label: 'Sent 40. Delivered 20.', animate: true })
+    expect(limited[0]).toMatchObject({ tone: 'limited', label: 'Capacity 40. Sent 40. Delivered 20.', animate: true })
   })
 })

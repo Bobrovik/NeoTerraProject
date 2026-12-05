@@ -3,6 +3,8 @@ import { useGLTF } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { Box3, Vector3 } from 'three'
 import type { SupplyTone } from '../domain/energy-view'
+import { habitatParts, isResidentialHabitat } from '../domain/habitat-geometry'
+import { isSolarFacility, solarParts } from '../domain/solar-geometry'
 import { modelFit, primitiveFallback } from '../domain/model'
 import type { CityObject, PrimitiveRepresentation, Vec3 } from '../domain/types'
 
@@ -10,6 +12,7 @@ const toneColor: Record<SupplyTone, string> = {
   supplied: '#6ea884',
   partial: '#d0b36a',
   deficit: '#d08a6a',
+  generating: '#e0c56a',
 }
 
 type MeshProps = {
@@ -22,6 +25,12 @@ type MeshProps = {
 
 export function CityObjectMesh(props: MeshProps) {
   const { object } = props
+  if (isResidentialHabitat(object) && object.representation.kind !== 'model') {
+    return <HabitatMesh {...props} />
+  }
+  if (isSolarFacility(object) && object.representation.kind !== 'model') {
+    return <SolarMesh {...props} />
+  }
   if (object.representation.kind !== 'model') {
     return <PrimitiveMesh {...props} appearance={object.representation} />
   }
@@ -32,6 +41,92 @@ export function CityObjectMesh(props: MeshProps) {
         <ModelMesh {...props} url={object.representation.url} />
       </Suspense>
     </ModelBoundary>
+  )
+}
+
+function HabitatMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const color = object.representation.kind === 'primitive' ? object.representation.color : primitiveFallback(object.representation).color
+  const parts = habitatParts(size)
+  const quiet = { raycast: () => undefined }
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh position={[0, parts.plinth.yOffset, 0]} {...quiet}>
+        <boxGeometry args={[parts.plinth.x, parts.plinth.y, parts.plinth.z]} />
+        <meshStandardMaterial color="#5e7d6c" roughness={0.86} />
+      </mesh>
+      <mesh position={[0, parts.body.yOffset, 0]} {...quiet}>
+        <boxGeometry args={[parts.body.x, parts.body.y, parts.body.z]} />
+        <meshStandardMaterial color={selected ? '#f4f7fb' : color} emissive={energyTone ? toneColor[energyTone] : '#000000'} emissiveIntensity={selected ? 0.35 : energyTone ? 0.35 : 0} roughness={0.74} />
+      </mesh>
+      {parts.floors.map((floor) => (
+        <mesh key={`floor:${floor.yOffset}`} position={[0, floor.yOffset, 0]} {...quiet}>
+          <boxGeometry args={[floor.x, floor.y, floor.z]} />
+          <meshStandardMaterial color="#3f5c4e" roughness={0.82} />
+        </mesh>
+      ))}
+      <mesh position={[0, parts.roof.yOffset, 0]} {...quiet}>
+        <boxGeometry args={[parts.roof.x, parts.roof.y, parts.roof.z]} />
+        <meshStandardMaterial color="#5d7d6b" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, parts.ridge.yOffset, 0]} {...quiet}>
+        <boxGeometry args={[parts.ridge.x, parts.ridge.y, parts.ridge.z]} />
+        <meshStandardMaterial color="#3e5648" roughness={0.78} />
+      </mesh>
+      {parts.windows.map((window) => (
+        <mesh key={`${window.x}:${window.y}:${window.z}`} position={[window.x, window.y, window.z]} {...quiet}>
+          <boxGeometry args={[window.width, window.height, window.depth]} />
+          <meshStandardMaterial color="#d7e7f2" emissive="#9bb4c6" emissiveIntensity={0.18} roughness={0.28} metalness={0.04} />
+        </mesh>
+      ))}
+      <mesh position={[parts.door.x, parts.door.y, parts.door.z]} {...quiet}>
+        <boxGeometry args={[parts.door.width, parts.door.height, parts.door.depth]} />
+        <meshStandardMaterial color="#2f4038" roughness={0.7} />
+      </mesh>
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function SolarMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = solarParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <mesh position={[parts.pad.xOffset, parts.pad.yOffset, parts.pad.zOffset]} {...quiet}>
+        <boxGeometry args={[parts.pad.x, parts.pad.y, parts.pad.z]} />
+        <meshStandardMaterial color="#8d8678" roughness={0.9} />
+      </mesh>
+      <mesh position={[parts.plant.xOffset, parts.plant.yOffset, parts.plant.zOffset]} {...quiet}>
+        <boxGeometry args={[parts.plant.x, parts.plant.y, parts.plant.z]} />
+        <meshStandardMaterial color={selected ? '#f4f7fb' : '#c4b49a'} emissive={tone} emissiveIntensity={selected ? 0.28 : energyTone ? 0.3 : 0} roughness={0.72} />
+      </mesh>
+      {parts.supports.map((support) => (
+        <mesh key={`leg:${support.xOffset}:${support.zOffset}`} position={[support.xOffset, support.yOffset, support.zOffset]} {...quiet}>
+          <boxGeometry args={[support.x, support.y, support.z]} />
+          <meshStandardMaterial color="#6e756c" roughness={0.7} />
+        </mesh>
+      ))}
+      {parts.arrays.map((panel) => (
+        <mesh key={`panel:${panel.zOffset}`} position={[panel.xOffset, panel.yOffset, panel.zOffset]} rotation={[panel.tilt ?? 0, 0, 0]} {...quiet}>
+          <boxGeometry args={[panel.x, panel.y, panel.z]} />
+          <meshStandardMaterial color="#1d3d66" roughness={0.35} metalness={0.12} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
   )
 }
 
