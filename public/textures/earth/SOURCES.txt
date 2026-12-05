@@ -1,0 +1,51 @@
+Local equirectangular planet textures for the Future City globe.
+These files were copied from third-party example sets and, where noted, resized in this repository.
+They were not downloaded from a NASA server. Do not describe them as direct NASA deliveries.
+
+earth-day.jpg
+  Source file: earth-blue-marble.jpg from the three-globe 2.31.1 example images.
+  Package: https://github.com/vasturiano/three-globe
+  File: https://github.com/vasturiano/three-globe/blob/v2.31.1/example/img/earth-blue-marble.jpg
+  Copied from: https://cdn.jsdelivr.net/npm/three-globe@2.31.1/example/img/earth-blue-marble.jpg
+  This repository resized it from 4096×2048 to 2048×1024.
+  The picture is a Blue Marble-style color map. three-globe's code is MIT licensed:
+  https://github.com/vasturiano/three-globe/blob/v2.31.1/LICENSE
+  The example image is not covered by that MIT text. NASA Blue Marble imagery is generally free to reuse
+  with credit to NASA, and NASA asks not to imply endorsement:
+  https://www.nasa.gov/nasa-brand-center/images-and-media/
+  This copy was not checked byte-for-byte against a NASA original.
+
+earth-bump.png
+  Source file: earth-topology.png from the same three-globe 2.31.1 example set. 2048×1024. Not resized.
+  https://cdn.jsdelivr.net/npm/three-globe@2.31.1/example/img/earth-topology.png
+  Grayscale elevation, used as a lighting bump. Same package and example-image terms as earth-day.jpg.
+
+earth-water.png
+  Source file: earth-water.png from the same three-globe 2.31.1 example set. 1600×800. Not resized.
+  https://cdn.jsdelivr.net/npm/three-globe@2.31.1/example/img/earth-water.png
+  White is ocean. The globe uses it only as a specular mask. Same package and example-image terms.
+
+earth-night.jpg
+  Source file: earth-night.jpg from the same three-globe 2.31.1 example set.
+  https://cdn.jsdelivr.net/npm/three-globe@2.31.1/example/img/earth-night.jpg
+  This repository resized it from 4096×2048 to 2048×1024.
+  It is a night-lights composite. Public maps of this kind include NASA Black Marble / Earth at Night:
+  https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+  This file is the three-globe example copy, not a file retrieved from NASA.
+  The globe no longer uses it for city lights. The cities in this copy are dim and sit under a blue wash.
+
+earth-lights.png
+  Source file: earth_lights_2048.png from the three.js r170 examples. 2048×1024. Not resized.
+  https://github.com/mrdoob/three.js/blob/r170/examples/textures/planets/earth_lights_2048.png
+  Copied from: https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/textures/planets/earth_lights_2048.png
+  Equirectangular night lights on the same longitude and latitude layout as the day map.
+  Bright pixels are urban lights. Oceans and empty land stay dark. It is the three.js example copy,
+  not a file retrieved from a NASA server. three.js code is MIT licensed; this texture is a separate asset.
+
+earth-clouds.png
+  Source file: earth_clouds_1024.png from the three.js r170 examples. 1024×512. Not resized.
+  https://github.com/mrdoob/three.js/blob/r170/examples/textures/planets/earth_clouds_1024.png
+  Copied from: https://cdn.jsdelivr.net/gh/mrdoob/three.js@r170/examples/textures/planets/earth_clouds_1024.png
+  three.js code is MIT licensed: https://github.com/mrdoob/three.js/blob/r170/LICENSE
+  The example texture is a separate asset from that MIT license. The column edges were equalized in this
+  repository so the antimeridian does not show a hard break. The cloud pattern itself was not redrawn.

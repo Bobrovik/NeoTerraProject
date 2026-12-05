@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 420" role="img" aria-labelledby="title desc">
+  <title id="title">Future City application layers</title>
+  <desc id="desc">The browser shell sits on features, which call domain functions and data adapters. The 3D layer draws city and planet scenes. Browser storage is separate from the demo snapshot.</desc>
+  <style>
+    text { font-family: Segoe UI, Helvetica, sans-serif; fill: #d5e0e8; }
+    .box { fill: #101820; stroke: #42c8f5; }
+    .label { font-size: 16px; font-weight: 650; }
+    .small { font-size: 12px; fill: #8ea3b3; }
+  </style>
+  <rect width="880" height="420" fill="#070b10"/>
+  <rect class="box" x="40" y="30" width="800" height="70" rx="2"/>
+  <text class="label" x="60" y="60">src/app and src/shared</text>
+  <text class="small" x="60" y="82">Shell, router, language, search, breadcrumbs</text>
+  <rect class="box" x="40" y="120" width="390" height="90" rx="2"/>
+  <text class="label" x="60" y="152">src/features</text>
+  <text class="small" x="60" y="176">Planet, city, catalog, documents, tasks</text>
+  <rect class="box" x="450" y="120" width="390" height="90" rx="2"/>
+  <text class="label" x="470" y="152">src/3d</text>
+  <text class="small" x="470" y="176">Globe, Earth shader, city meshes, flow lines</text>
+  <rect class="box" x="40" y="230" width="390" height="90" rx="2"/>
+  <text class="label" x="60" y="262">src/domain</text>
+  <text class="small" x="60" y="286">Types and pure functions. No React.</text>
+  <rect class="box" x="450" y="230" width="390" height="90" rx="2"/>
+  <text class="label" x="470" y="262">src/data</text>
+  <text class="small" x="470" y="286">Demo snapshot, localStorage, feed adapters</text>
+  <rect class="box" x="40" y="340" width="800" height="56" rx="2"/>
+  <text class="label" x="60" y="374">Browser storage keys stay separate. None of them is a server database.</text>
+</svg>

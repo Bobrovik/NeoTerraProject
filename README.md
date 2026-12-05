@@ -4,6 +4,8 @@ A local research application for exploring a city model from a planet view down 
 
 The first version uses simple 3D shapes and a demonstration electricity diagram. It is not a simulation, and the demo cities are not construction proposals.
 
+The technical manual is MkDocs Material. Install it with `py -3 -m pip install -r docs/requirements.txt` and open it with `py -3 -m mkdocs serve`. The site map is `mkdocs.yml`. Maintenance rules for that manual are in `AGENTS.md`.
+
 ## Requirements
 
 - Node.js 22.22 or newer
@@ -46,7 +48,7 @@ Add a `CityObject` whose `cityId` points at an existing city. Set `placement` in
 
 ## Edit a city
 
-Open a city and switch to Layout or Systems. Layout places buildings on a 4 m grid, moves and rotates them, and draws roads by clicking points or objects. Systems creates or deletes resource links. Those links are records only. The app does not calculate how much of a resource is delivered. Download JSON saves the same draft that is kept in this browser. Reset city drops that draft and shows the demo again.
+Open a city and switch to Layout, Systems, or Map. Layout places buildings on a 4 m grid, moves and rotates them, and draws roads by clicking points or objects. Systems creates or deletes resource links. Those links are records only. The app does not calculate how much of a resource is delivered. Map shows the same objects on an OpenFreeMap basemap and places a new one from a clicked latitude and longitude into the local meter frame. Download JSON saves the same draft that is kept in this browser. Reset city drops that draft and shows the demo again. Setup and attribution are in `docs/ru/города.md`.
 
 ## Add a resource system
 

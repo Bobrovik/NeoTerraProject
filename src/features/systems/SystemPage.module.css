@@ -6,19 +6,20 @@
 
 .canvasWrap {
   overflow: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--panel-line);
   border-radius: var(--radius);
-  background: var(--bg-sunken);
+  background: rgba(3, 7, 12, 0.72);
+  box-shadow: var(--panel-sheen);
   padding: 8px;
 }
 
 .node {
-  fill: #1a2129;
-  stroke: #2c3844;
+  fill: #0b1118;
+  stroke: rgba(66, 200, 245, 0.45);
 }
 
 .link { fill: none; stroke-width: 2; }
 
-.label { fill: #e8eef3; font-size: 13px; font-family: var(--font); }
+.label { fill: #d5e0e8; font-size: 13px; font-family: var(--font); }
 
-.edgeLabel { fill: #93a3b3; font-size: 11px; font-family: var(--font); }
+.edgeLabel { fill: #8299aa; font-size: 11px; font-family: var(--font); }

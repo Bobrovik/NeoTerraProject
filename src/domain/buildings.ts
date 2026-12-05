@@ -1,3 +1,4 @@
+import { habitatElectricityResourceId } from './habitat-geometry'
 import type { BuildingTemplate } from './layout'
 
 export const buildingTemplates: BuildingTemplate[] = [
@@ -12,10 +13,11 @@ export const buildingTemplates: BuildingTemplate[] = [
   },
   {
     id: 'template:energy-source',
-    name: 'Energy source',
+    name: 'Solar energy facility',
     facilityType: 'energy-source',
     categoryId: 'category:energy',
-    description: 'A source building placed in the editor. It does not generate a measured supply.',
+    description: 'A solar facility. Placement does not set an electricity output. Enter that rate in the inspector.',
+    resourceRefs: [habitatElectricityResourceId],
     size: { x: 14, y: 4, z: 10 },
     representation: { kind: 'primitive', shape: 'box', color: '#d4b483' },
   },
@@ -24,7 +26,8 @@ export const buildingTemplates: BuildingTemplate[] = [
     name: 'Habitat',
     facilityType: 'habitat',
     categoryId: 'category:habitat',
-    description: 'A residential block placed in the editor.',
+    description: 'A residential block. Placement does not set an electricity demand. Enter that rate in the inspector.',
+    resourceRefs: [habitatElectricityResourceId],
     size: { x: 12, y: 8, z: 10 },
     representation: { kind: 'primitive', shape: 'box', color: '#8fbfa8' },
   },

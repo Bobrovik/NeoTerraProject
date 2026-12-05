@@ -1,0 +1,105 @@
+site_name: Future City manual
+site_description: Technical manual for NeoTerraProject, the Future City research application.
+repo_url: https://github.com/Bobrovik/NeoTerraProject
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.tabs.link
+    - toc.follow
+
+extra_css:
+  - assets/styles/manual.css
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting started:
+      - Introduction: getting-started/introduction.md
+      - Installation: getting-started/installation.md
+      - Setup: getting-started/setup.md
+      - First steps: getting-started/first-steps.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - Project structure: architecture/project-structure.md
+      - Application lifecycle: architecture/application-lifecycle.md
+      - Systems: architecture/system-architecture.md
+      - Data flow: architecture/data-flow.md
+  - Core systems:
+      - Overview: core-systems/overview.md
+      - Planet: core-systems/planet.md
+      - City model: core-systems/city.md
+      - Resource catalog: core-systems/resource-catalog.md
+      - Quantity library: core-systems/quantity-library.md
+      - Documents and tasks: core-systems/documents-and-tasks.md
+  - Modules:
+      - Domain: modules/domain.md
+      - Data: modules/data.md
+      - Features: modules/features.md
+      - 3D: modules/three.md
+      - Shell and shared UI: modules/app-and-shared.md
+  - Workflows:
+      - Explore the planet: workflows/explore-planet.md
+      - Edit a city: workflows/edit-city.md
+      - Work in the catalog: workflows/catalog-cards.md
+  - Configuration:
+      - Browser storage: configuration/browser-storage.md
+      - Feed forwards: configuration/vite-feeds.md
+      - Environment: configuration/environment.md
+  - Development:
+      - Build: development/build-process.md
+      - Tests: development/testing.md
+      - Debugging: development/debugging.md
+      - This manual: development/documentation.md
+      - Contributing: development/contributing.md
+  - Troubleshooting: troubleshooting/common-issues.md
+  - City development:
+      - Audit: city-development/audit.md
+      - Proposed architecture: city-development/target-architecture.md
+      - Circular city plan: city-development/circular-plan.md
+      - Editor workspace: city-development/editor-workspace.md
+      - Roadmap: city-development/roadmap.md
+  - Reference:
+      - Routes: reference/routes.md
+      - Glossary: reference/glossary.md
+  - Earlier notes:
+      - Architecture sketch: ARCHITECTURE.md
+      - Data model note: DATA_MODEL.md
+      - Decisions: DECISIONS.md
+      - Roadmap: ROADMAP.md
+      - Cities in Russian: ru/города.md
+  - Changelog: changelog.md

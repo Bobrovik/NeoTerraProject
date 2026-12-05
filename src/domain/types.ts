@@ -47,11 +47,22 @@ export type ObjectCategory = {
 
 export type PrimitiveShape = 'box' | 'cylinder'
 
-export type ObjectRepresentation = {
+export type PrimitiveRepresentation = {
   kind: 'primitive'
   shape: PrimitiveShape
   color: string
 }
+
+export type ModelRepresentation = {
+  kind: 'model'
+  url: string
+  fallback: {
+    shape: PrimitiveShape
+    color: string
+  }
+}
+
+export type ObjectRepresentation = PrimitiveRepresentation | ModelRepresentation
 
 export type Metric = {
   label: string
@@ -71,6 +82,8 @@ export type CityObject = {
     size: Vec3
   }
   representation: ObjectRepresentation
+  /** Resource ids this object cites. Absent on older drafts. Not a consumption rate. */
+  resourceRefs?: string[]
   facilityType?: string
   systemIds: string[]
   metrics: Metric[]
@@ -169,7 +182,7 @@ export type CatalogSource = {
   load(): Promise<CatalogSnapshot>
 }
 
-export type CityViewMode = 'overview' | 'layout' | 'systems'
+export type CityViewMode = 'overview' | 'layout' | 'systems' | 'map'
 export type CameraView = 'perspective' | 'top'
 export type LayoutTool = 'select' | 'place' | 'road'
 

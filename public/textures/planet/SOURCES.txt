@@ -1,0 +1,3 @@
+hud-circuit.svg
+Original schematic drawn for the Planet monitoring frame.
+No third-party artwork. No external license.

@@ -1,10 +1,16 @@
-.wrap { position: relative; width: min(360px, 36vw); }
+.wrap {
+  position: relative;
+  width: min(360px, 36vw);
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 360px;
+}
 
 .input {
   width: 100%;
   border: 1px solid var(--line);
   background: var(--bg-sunken);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 8px 10px;
 }
 
@@ -17,9 +23,10 @@
   margin: 0;
   padding: 6px;
   list-style: none;
-  background: var(--bg-raised);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-line);
+  box-shadow: var(--panel-sheen), var(--shadow);
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
   max-height: 320px;
   overflow: auto;
@@ -35,11 +42,11 @@
   color: inherit;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 8px;
 }
 
-.hit:hover { background: #24303a; }
+.hit:hover { background: rgba(66, 200, 245, 0.12); }
 
 .kind { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
 
