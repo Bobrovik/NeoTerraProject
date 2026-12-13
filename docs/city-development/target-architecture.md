@@ -77,7 +77,7 @@ For electricity, the picture is the one already calculated:
 - `reportCityElectricity` is the city reading.
 - The mesh tint and `EnergyCard` show that reading.
 
-Water, materials, and waste would follow the same shape only after their units and interval are defined. Until then their layers stay visibility toggles.
+Water, materials, and waste would follow the same shape only after their units and interval are defined. Until then their layers stay visibility toggles. The [resource system page](resource-system.md) is the later account for those families. Its electricity lookup calls `calculateEnergyBalance` and does not replace this page. The function itself is unchanged.
 
 A city-wide balance is the sum of one resource's object results. It is not a sum across resources, and it is not a sum of catalog cards.
 
@@ -85,6 +85,7 @@ A city-wide balance is the sum of one resource's object results. It is not a sum
 
 - [Audit](audit.md)
 - [Circular city plan](circular-plan.md)
+- [Resource system proposal](resource-system.md)
 - [Roadmap](roadmap.md)
 - [Quantity library](../core-systems/quantity-library.md)
 - [Resource catalog](../core-systems/resource-catalog.md)

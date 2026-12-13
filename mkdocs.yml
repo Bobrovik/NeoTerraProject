@@ -91,6 +91,7 @@ nav:
       - Audit: city-development/audit.md
       - Proposed architecture: city-development/target-architecture.md
       - Circular city plan: city-development/circular-plan.md
+      - Resource system proposal: city-development/resource-system.md
       - Editor workspace: city-development/editor-workspace.md
       - Roadmap: city-development/roadmap.md
   - Reference:

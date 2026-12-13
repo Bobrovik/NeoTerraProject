@@ -14,7 +14,7 @@ The toolbar is four labeled groups:
 
 | Group | Controls |
 | --- | --- |
-| View | Overview, Layout, Systems, Map. Layout and Systems are editor-only |
+| View | Overview, Layout, Systems, Map, Economy. Layout and Systems are editor-only. Economy is the resource report |
 | File | Open in viewer or editor, export, import. Layout also has Download JSON, Load JSON, and Reset city |
 | Building | Shown in Layout and Map. One archetype dropdown lists `buildingTemplates`. In Layout, choosing an entry switches the tool to Place |
 | Edit | Layout only: Select, Place, Draw road, Top view, Rotate, Delete, Finish road |
@@ -67,7 +67,7 @@ Changing a visual style or a GLB leaves the archetype, the resource ids, the rat
 
 ## Next implementation step
 
-The [circular city plan](circular-plan.md) bands 1 and 2 are in the editor. The Building dropdown still lists the five current templates. The plan layer does not add a building.
+The [circular city plan](circular-plan.md) bands 1 and 2 are in the editor. The Building dropdown groups the current templates, including Healthcare, Education, Agriculture, and Water. The plan layer does not add a building.
 
 ## Related
 

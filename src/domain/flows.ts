@@ -6,6 +6,8 @@ export type FlowSegment = {
   color: string
   from: Vec3
   to: Vec3
+  /** A main with no ready delivery. Absent on a stored resource flow. */
+  infrastructure?: boolean
 }
 
 export function resolveFlowSegments(

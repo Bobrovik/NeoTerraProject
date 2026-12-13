@@ -223,7 +223,7 @@ export function cardToDraft(card: CatalogCard, links: readonly CatalogLink[], li
   draft.sourceOperations = card.sourceProfile?.operations ?? ''
   draft.continuous = card.sourceProfile?.continuous === undefined ? '' : card.sourceProfile.continuous ? 'yes' : 'no'
   draft.naturalConditions = card.sourceProfile?.naturalConditions ?? ''
-  draft.producedResourceIds = links.filter((link) => link.role === 'produces' && link.sourceId === card.id).map((link) => link.resourceId)
+  draft.producedResourceIds = links.flatMap((link) => link.role === 'produces' && link.sourceId === card.id ? [link.resourceId] : [])
   draft.quantityUsed = quantityToDraft(card.consumerProfile?.quantityUsed, draft.quantityUsed.id, library)
   draft.timeUnit = card.consumerProfile?.timeUnit ?? ''
   draft.peakLoad = quantityToDraft(card.consumerProfile?.peakLoad, draft.peakLoad.id, library)
@@ -232,7 +232,7 @@ export function cardToDraft(card: CatalogCard, links: readonly CatalogLink[], li
   draft.consumerOperations = card.consumerProfile?.operations ?? ''
   draft.wasteProcessing = card.consumerProfile?.wasteProcessing ?? ''
   draft.byproducts = card.consumerProfile?.byproducts ?? ''
-  draft.usedResourceIds = links.filter((link) => link.role === 'uses' && link.consumerId === card.id).map((link) => link.resourceId)
+  draft.usedResourceIds = links.flatMap((link) => link.role === 'uses' && link.consumerId === card.id ? [link.resourceId] : [])
   return draft
 }
 

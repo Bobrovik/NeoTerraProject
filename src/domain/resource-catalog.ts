@@ -271,10 +271,15 @@ export function deletionChoice(
 }
 
 function linkCitesCard(link: CatalogLink, cardId: string): boolean {
-  if (link.role === 'produces') {
-    return link.sourceId === cardId || link.resourceId === cardId
+  switch (link.role) {
+    case 'produces':
+      return link.sourceId === cardId || link.resourceId === cardId
+    case 'uses':
+      return link.consumerId === cardId || link.resourceId === cardId
+    case 'related':
+    case 'depends-on':
+      return link.fromId === cardId || link.toId === cardId
   }
-  return link.consumerId === cardId || link.resourceId === cardId
 }
 
 const patchFields = ['name', 'nameRu', 'category', 'subcategory', 'summary', 'resourceClass', 'civilization', 'applications', 'verification', 'status', 'scarcity', 'priority', 'quantities', 'evidence'] as const

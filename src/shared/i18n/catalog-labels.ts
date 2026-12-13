@@ -1,4 +1,4 @@
-import type { CardStatus, CatalogCardKind, CatalogCompleteness, CharacteristicAspect, CivilizationModel, EvidenceStudyType, EvidenceVerification, Priority, QuantityKind, ResourceClass, Scarcity, ScienceVerification } from '../../domain/resource-catalog'
+import type { CardStatus, CatalogCardKind, CatalogCompleteness, CatalogLink, CharacteristicAspect, CivilizationModel, EvidenceStudyType, EvidenceVerification, Priority, QuantityKind, ResourceClass, Scarcity, ScienceVerification } from '../../domain/resource-catalog'
 import type { MeasurementAccount, NetworkNoticeCode } from '../../domain/resource-network'
 import type { MessageKey } from './messages'
 
@@ -68,10 +68,12 @@ const verificationKeys: Record<EvidenceVerification, MessageKey> = {
   verified: 'verification.verified',
 }
 
-const roleKeys = {
+const roleKeys: Record<CatalogLink['role'], MessageKey> = {
   produces: 'role.produces',
   uses: 'role.uses',
-} as const satisfies Record<string, MessageKey>
+  related: 'role.related',
+  'depends-on': 'role.depends-on',
+}
 
 const imageKeys = {
   icon: 'image.icon',
@@ -137,7 +139,7 @@ export function verificationLabel(t: Translator, verification: EvidenceVerificat
   return t(verificationKeys[verification])
 }
 
-export function roleLabel(t: Translator, role: 'produces' | 'uses'): string {
+export function roleLabel(t: Translator, role: CatalogLink['role']): string {
   return t(roleKeys[role])
 }
 

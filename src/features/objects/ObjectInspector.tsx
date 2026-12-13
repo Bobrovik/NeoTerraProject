@@ -2,10 +2,19 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { useReadyCatalog } from '../../data/useCatalog'
 import type { LinkLimit, ObjectResourceRole } from '../../domain/balance'
-import { planFunctionLabel, planObjectReport } from '../../domain/city-plan'
+import { buildingVisualKind } from '../../domain/civic-geometry'
+import { planFunctionLabel, planObjectReport, objectPlanFunction } from '../../domain/city-plan'
 import { LOCAL_FRAME_RADIUS_METERS, localHorizontalDistance, localToGeodetic } from '../../domain/geo'
-import { createConnection, deleteConnection, updateObjectDetails } from '../../domain/layout'
+import { createConnection, deleteConnection, draftFromSnapshot, updateObjectDetails } from '../../domain/layout'
 import { EnergyRatesForm } from './EnergyRatesForm'
+import { WaterStoragePanel } from './WaterStorageForm'
+import { WaterDistributionPanel } from './WaterDistributionForm'
+import { ResourceEconomyPanel } from './ResourceEconomyForm'
+import { PopulationPanel } from './PopulationForm'
+import { ProductionPanel } from './ProductionForm'
+import { isResidentialHabitat } from '../../domain/habitat-geometry'
+import { reportCitySurfaceEconomy } from '../../domain/resource-economy'
+import { isReservoirFacility } from '../../domain/water-storage'
 import {
   documentsForEntity,
   flowsForObject,
@@ -49,7 +58,7 @@ export function ObjectInspector() {
   const relatedTasks = tasksForObject(tasks, object.id)
   const search = searchParams.toString()
   const base = cityBasePath(editing, city.id)
-  const cityDraft = drafts.find((draft) => draft.cityId === city.id)
+  const cityDraft = drafts.find((draft) => draft.cityId === city.id) ?? draftFromSnapshot(snapshot, city.id)
   const electricityFlows = flows.filter((flow) => flow.resourceTypeId === 'resource:electricity')
 
   return (
@@ -61,20 +70,23 @@ export function ObjectInspector() {
         <h2>{object.name}</h2>
         <ReliabilityBadge reliability={object.reliability} />
       </div>
-      <p className={controls.muted}>
-        {category?.name ?? object.categoryId}
-        {object.facilityType ? ` · ${object.facilityType}` : ''}
-      </p>
+      <p className={controls.muted}>{category?.name ?? object.categoryId}</p>
       {hidden ? <p className={styles.hidden}>This object is hidden by the current category filter.</p> : null}
       <p>{object.description}</p>
+      <h3>Function</h3>
+      <p>{functionLabel(object)}</p>
+      <h3>Visual</h3>
+      <p>{visualLabel(object)}</p>
+      <h3>Resources</h3>
+      <p className={controls.muted}>
+        {object.resourceRefs && object.resourceRefs.length > 0 ? object.resourceRefs.join(', ') : 'No resource reference on this object.'}
+      </p>
       <p className={controls.muted}>{object.id}</p>
-      {object.resourceRefs && object.resourceRefs.length > 0 ? (
-        <p className={controls.muted}>Resources: {object.resourceRefs.join(', ')}</p>
-      ) : null}
       <PlanPlacement plan={cityDraft?.plan} object={object} />
       <LocalPosition cityLatitude={city.latitude} cityLongitude={city.longitude} x={object.placement.position.x} y={object.placement.position.y} z={object.placement.position.z} />
       {editing ? (
         <>
+          <h3>Configuration</h3>
           <PropertyForm object={object} cityId={city.id} editCity={editCity} />
           <EnergyRatesForm
             cityId={city.id}
@@ -94,6 +106,49 @@ export function ObjectInspector() {
           limits={cityDraft?.linkLimits}
         />
       )}
+      <WaterStoragePanel
+        editing={editing}
+        cityId={city.id}
+        object={object}
+        source={cityDraft?.waterSources?.find((item) => item.objectId === object.id)}
+        reservoir={cityDraft?.reservoirs?.find((item) => item.objectId === object.id)}
+        editCity={editCity}
+      />
+      <WaterDistributionPanel
+        editing={editing}
+        cityId={city.id}
+        object={object}
+        distribution={cityDraft?.waterDistribution?.find((item) => item.objectId === object.id)}
+        reservoirRecords={cityDraft?.reservoirs}
+        reservoirObjects={(cityDraft?.objects ?? []).filter(isReservoirFacility)}
+        editCity={editCity}
+      />
+      <PopulationPanel
+        editing={editing}
+        cityId={city.id}
+        object={object}
+        population={cityDraft?.populations?.find((item) => item.objectId === object.id)}
+        editCity={editCity}
+      />
+      <ResourceEconomyPanel
+        editing={editing}
+        cityId={city.id}
+        object={object}
+        demand={cityDraft?.resourceDemands?.find((item) => item.objectId === object.id)}
+        consumption={cityDraft?.resourceConsumption?.find((item) => item.demandId === cityDraft.resourceDemands?.find((demand) => demand.objectId === object.id)?.id)}
+        population={cityDraft?.populations?.find((item) => item.objectId === object.id)}
+        serviceCategory={isResidentialHabitat(object) ? 'residential' : object.facilityType === 'healthcare' || object.facilityType === 'education' ? 'essential' : undefined}
+        report={cityDraft ? reportCitySurfaceEconomy(cityDraft) : { status: 'unavailable', resourceTypeId: 'resource:water.surface-freshwater', missing: ['delivered-supply'] }}
+        editCity={editCity}
+      />
+      <ProductionPanel
+        key={object.id}
+        editing={editing}
+        cityId={city.id}
+        object={object}
+        process={cityDraft?.productionProcesses?.find((item) => item.objectId === object.id)}
+        editCity={editCity}
+      />
       {object.reliability.note ? <p className={controls.muted}>{object.reliability.note}</p> : null}
       {object.metrics.length > 0 ? (
         <section className={styles.block}>
@@ -218,6 +273,25 @@ export function ObjectInspector() {
       </section>
     </div>
   )
+}
+
+function functionLabel(object: { facilityType?: string; categoryId: string }): string {
+  const planFunction = objectPlanFunction(object)
+  if (!planFunction) {
+    return object.facilityType ? `Facility ${object.facilityType}. It is not a plan function.` : 'No facility type.'
+  }
+  return `${planFunctionLabel[planFunction]}. Facility ${object.facilityType ?? 'from the category'}.`
+}
+
+function visualLabel(object: Parameters<typeof buildingVisualKind>[0]): string {
+  const kind = buildingVisualKind(object)
+  if (kind === 'model' && object.representation.kind === 'model') {
+    return `Model ${object.representation.url}`
+  }
+  if (kind === 'primitive') {
+    return 'Primitive box'
+  }
+  return `Procedural ${kind}`
 }
 
 function PlanPlacement({ plan, object }: { plan: Parameters<typeof planObjectReport>[0]; object: Parameters<typeof planObjectReport>[1] }) {

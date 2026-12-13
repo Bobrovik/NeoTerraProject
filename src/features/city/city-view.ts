@@ -20,5 +20,8 @@ export function parseCityView(value: string | null): CityViewMode {
   if (value === 'map') {
     return 'map'
   }
+  if (value === 'economy') {
+    return 'economy'
+  }
   return 'overview'
 }

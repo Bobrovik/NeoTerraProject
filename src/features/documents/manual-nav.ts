@@ -136,6 +136,7 @@ export const manualCategories: readonly ManualCategory[] = [
       { title: 'Audit', path: 'city-development/audit.md' },
       { title: 'Proposed architecture', path: 'city-development/target-architecture.md' },
       { title: 'Circular city plan', path: 'city-development/circular-plan.md' },
+      { title: 'Resource system proposal', path: 'city-development/resource-system.md' },
       { title: 'Editor workspace', path: 'city-development/editor-workspace.md' },
       { title: 'Roadmap', path: 'city-development/roadmap.md' },
     ],

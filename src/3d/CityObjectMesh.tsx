@@ -3,6 +3,10 @@ import { useGLTF } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { Box3, Vector3 } from 'three'
 import type { SupplyTone } from '../domain/energy-view'
+import { educationParts, healthcareParts, isEducationFacility, isHealthcareFacility } from '../domain/civic-geometry'
+import { agricultureParts, isAgricultureFacility, isWaterTreatmentFacility, reservoirParts, waterDistributionParts, waterSourceParts, waterTreatmentParts, type SupplyPart } from '../domain/supply-geometry'
+import { isReservoirFacility, isWaterSourceFacility } from '../domain/water-storage'
+import { isWaterDistributionFacility } from '../domain/water-distribution'
 import { habitatParts, isResidentialHabitat } from '../domain/habitat-geometry'
 import { isSolarFacility, solarParts } from '../domain/solar-geometry'
 import { modelFit, primitiveFallback } from '../domain/model'
@@ -30,6 +34,27 @@ export function CityObjectMesh(props: MeshProps) {
   }
   if (isSolarFacility(object) && object.representation.kind !== 'model') {
     return <SolarMesh {...props} />
+  }
+  if (isHealthcareFacility(object) && object.representation.kind !== 'model') {
+    return <HealthcareMesh {...props} />
+  }
+  if (isEducationFacility(object) && object.representation.kind !== 'model') {
+    return <EducationMesh {...props} />
+  }
+  if (isAgricultureFacility(object) && object.representation.kind !== 'model') {
+    return <AgricultureMesh {...props} />
+  }
+  if (isWaterTreatmentFacility(object) && object.representation.kind !== 'model') {
+    return <WaterTreatmentMesh {...props} />
+  }
+  if (isWaterSourceFacility(object) && object.representation.kind !== 'model') {
+    return <WaterSourceMesh {...props} />
+  }
+  if (isReservoirFacility(object) && object.representation.kind !== 'model') {
+    return <ReservoirMesh {...props} />
+  }
+  if (isWaterDistributionFacility(object) && object.representation.kind !== 'model') {
+    return <WaterDistributionMesh {...props} />
   }
   if (object.representation.kind !== 'model') {
     return <PrimitiveMesh {...props} appearance={object.representation} />
@@ -122,6 +147,179 @@ function SolarMesh({ object, selected, energyTone, onSelect, onPointerDown }: Me
         <mesh key={`panel:${panel.zOffset}`} position={[panel.xOffset, panel.yOffset, panel.zOffset]} rotation={[panel.tilt ?? 0, 0, 0]} {...quiet}>
           <boxGeometry args={[panel.x, panel.y, panel.z]} />
           <meshStandardMaterial color="#1d3d66" roughness={0.35} metalness={0.12} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function HealthcareMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = healthcareParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {[parts.plinth, parts.body, parts.roof, parts.canopy, ...parts.cross].map((item, index) => (
+        <mesh key={`${index}:${item.yOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <boxGeometry args={[item.x, item.y, item.z]} />
+          <meshStandardMaterial color={index === 1 && selected ? '#f4f7fb' : index >= 4 ? '#f4f7fb' : '#c9a3ae'} emissive={tone} emissiveIntensity={index === 1 && (selected || energyTone) ? 0.28 : 0} roughness={0.72} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function EducationMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = educationParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {[parts.plinth, parts.hall, parts.roof, parts.lantern, parts.windows].map((item, index) => (
+        <mesh key={`${index}:${item.yOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <boxGeometry args={[item.x, item.y, item.z]} />
+          <meshStandardMaterial color={index === 1 && selected ? '#f4f7fb' : index === 4 ? '#d7e7f2' : '#9aafc4'} emissive={tone} emissiveIntensity={index === 1 && (selected || energyTone) ? 0.28 : 0} roughness={0.7} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function SupplyShape({ item }: { item: SupplyPart }) {
+  if (item.shape === 'cylinder') {
+    return <cylinderGeometry args={[item.x / 2, item.x / 2, item.y, 20]} />
+  }
+  return <boxGeometry args={[item.x, item.y, item.z]} />
+}
+
+function AgricultureMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = agricultureParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  const pieces = [parts.plinth, parts.hall, parts.roof, ...parts.bays]
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {pieces.map((item, index) => (
+        <mesh key={`${index}:${item.xOffset}:${item.yOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <SupplyShape item={item} />
+          <meshStandardMaterial color={index === 1 && selected ? '#f4f7fb' : index >= 3 ? '#d7efe0' : '#6f9a78'} emissive={tone} emissiveIntensity={index === 1 && (selected || energyTone) ? 0.28 : 0} roughness={index >= 2 ? 0.35 : 0.74} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function WaterTreatmentMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = waterTreatmentParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  const pieces = [parts.pad, parts.house, parts.pipe, ...parts.tanks]
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {pieces.map((item, index) => (
+        <mesh key={`${index}:${item.xOffset}:${item.zOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <SupplyShape item={item} />
+          <meshStandardMaterial color={index === 1 && selected ? '#f4f7fb' : index >= 3 ? '#7eb6d6' : '#8aa0a8'} emissive={tone} emissiveIntensity={index === 1 && (selected || energyTone) ? 0.28 : 0} roughness={0.62} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function WaterSourceMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = waterSourceParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  const pieces = [parts.pad, parts.channel, parts.house]
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {pieces.map((item, index) => (
+        <mesh key={`${index}:${item.xOffset}:${item.zOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <SupplyShape item={item} />
+          <meshStandardMaterial color={index === 2 && selected ? '#f4f7fb' : index === 1 ? '#6aa8c4' : '#8aa0a8'} emissive={tone} emissiveIntensity={index === 2 && (selected || energyTone) ? 0.28 : 0} roughness={0.62} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function ReservoirMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = reservoirParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  const pieces = [parts.basin, parts.rim]
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {pieces.map((item, index) => (
+        <mesh key={`${index}:${item.xOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <SupplyShape item={item} />
+          <meshStandardMaterial color={index === 0 ? (selected ? '#d7eef8' : '#4f8eae') : '#8aa0a8'} emissive={tone} emissiveIntensity={selected || energyTone ? 0.22 : 0} roughness={0.4} />
+        </mesh>
+      ))}
+      {selected ? <SelectionFrame size={size} /> : null}
+      {energyTone ? <EnergyFrame size={size} color={toneColor[energyTone]} /> : null}
+    </group>
+  )
+}
+
+function WaterDistributionMesh({ object, selected, energyTone, onSelect, onPointerDown }: MeshProps) {
+  const { position, rotation, size } = object.placement
+  const parts = waterDistributionParts(size)
+  const quiet = { raycast: () => undefined }
+  const tone = energyTone ? toneColor[energyTone] : '#000000'
+  const pieces = [parts.pad, parts.pipe, parts.house]
+  return (
+    <group position={[position.x, position.y, position.z]} rotation={[rotation.x, rotation.y, rotation.z]}>
+      <mesh {...pointerProps(object.id, onSelect, onPointerDown)}>
+        <boxGeometry args={[size.x, size.y, size.z]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      {pieces.map((item, index) => (
+        <mesh key={`${index}:${item.xOffset}:${item.zOffset}`} position={[item.xOffset, item.yOffset, item.zOffset]} {...quiet}>
+          <SupplyShape item={item} />
+          <meshStandardMaterial color={index === 2 && selected ? '#f4f7fb' : index === 1 ? '#6aa8c4' : '#8aa0a8'} emissive={tone} emissiveIntensity={index === 2 && (selected || energyTone) ? 0.28 : 0} roughness={0.55} />
         </mesh>
       ))}
       {selected ? <SelectionFrame size={size} /> : null}

@@ -172,6 +172,22 @@ export function referenceCityPlan(): CityPlan {
   }
 }
 
+export const neoterraCityId = 'city:neoterra'
+
+/** Reference rings, plus one manufacturing cell. The reference template has no manufacturing band. */
+export function neoterraCityPlan(): CityPlan {
+  const plan = setCellFunction(referenceCityPlan(), 'ring:research', 7, 'manufacturing')
+  return {
+    ...plan,
+    id: 'plan:neoterra',
+    name: 'NeoTerra demonstration',
+    reliability: {
+      status: 'demo',
+      note: 'The reference radii are NeoTerra defaults. Sector 7 of the research ring is assigned to manufacturing so the workshop and the production facility sit on a manufacturing cell.',
+    },
+  }
+}
+
 export function validateCityPlan(value: unknown): string[] {
   if (!value || typeof value !== 'object') {
     return ['A city plan must be an object.']
@@ -454,6 +470,25 @@ export function objectPlanFunction(object: { facilityType?: string; categoryId: 
   }
   if (object.facilityType === 'workshop' || object.facilityType === 'production-facility' || (!object.facilityType && object.categoryId === 'category:production')) {
     return 'manufacturing'
+  }
+  if (object.facilityType === 'healthcare' || (!object.facilityType && object.categoryId === 'category:healthcare')) {
+    return 'healthcare'
+  }
+  if (object.facilityType === 'education' || (!object.facilityType && object.categoryId === 'category:education')) {
+    return 'education'
+  }
+  if (object.facilityType === 'controlled-environment-agriculture' || (!object.facilityType && object.categoryId === 'category:agriculture')) {
+    return 'food'
+  }
+  if (
+    object.facilityType === 'water-treatment'
+    || object.facilityType === 'water-source'
+    || object.facilityType === 'reservoir'
+    || object.facilityType === 'water-distribution'
+    || object.facilityType === 'surface-water-consumer'
+    || (!object.facilityType && object.categoryId === 'category:water')
+  ) {
+    return 'water'
   }
   if (object.facilityType && isPlanFunction(object.facilityType)) {
     return object.facilityType

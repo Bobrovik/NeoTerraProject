@@ -1,6 +1,10 @@
 import type { LinkLimit, ObjectResourceRole } from '../domain/balance'
 import { isCityPlan } from '../domain/city-plan'
 import { validateCityDraft, type CityDraft } from '../domain/layout'
+import { isReservoirRecord, isWaterSourceRecord } from '../domain/water-storage'
+import { isWaterDistributionRecord } from '../domain/water-distribution'
+import { isPopulationRecord, isResourceConsumptionRecord, isResourceDemandRecord } from '../domain/resource-economy'
+import { isProductionProcess } from '../domain/production'
 import type { CatalogSnapshot, City, DevelopmentStatus, ReliabilityStatus, Road } from '../domain/types'
 import { collectStoredLayoutIssues, type StoredLayouts } from '../domain/user-city'
 
@@ -79,6 +83,13 @@ function isDraft(value: unknown): value is CityDraft {
   const lists = draft.resourceRoles === undefined || (Array.isArray(draft.resourceRoles) && draft.resourceRoles.every(isResourceRole))
   const limits = draft.linkLimits === undefined || (Array.isArray(draft.linkLimits) && draft.linkLimits.every(isLinkLimit))
   const plan = draft.plan === undefined || isCityPlan(draft.plan)
+  const sources = draft.waterSources === undefined || (Array.isArray(draft.waterSources) && draft.waterSources.every(isWaterSourceRecord))
+  const reservoirs = draft.reservoirs === undefined || (Array.isArray(draft.reservoirs) && draft.reservoirs.every(isReservoirRecord))
+  const distribution = draft.waterDistribution === undefined || (Array.isArray(draft.waterDistribution) && draft.waterDistribution.every(isWaterDistributionRecord))
+  const demands = draft.resourceDemands === undefined || (Array.isArray(draft.resourceDemands) && draft.resourceDemands.every(isResourceDemandRecord))
+  const consumption = draft.resourceConsumption === undefined || (Array.isArray(draft.resourceConsumption) && draft.resourceConsumption.every(isResourceConsumptionRecord))
+  const populations = draft.populations === undefined || (Array.isArray(draft.populations) && draft.populations.every(isPopulationRecord))
+  const production = draft.productionProcesses === undefined || (Array.isArray(draft.productionProcesses) && draft.productionProcesses.every(isProductionProcess))
   return typeof draft.cityId === 'string'
     && Array.isArray(draft.objects)
     && Array.isArray(draft.systems)
@@ -87,6 +98,13 @@ function isDraft(value: unknown): value is CityDraft {
     && lists
     && limits
     && plan
+    && sources
+    && reservoirs
+    && distribution
+    && demands
+    && consumption
+    && populations
+    && production
 }
 
 function isResourceRole(value: unknown): value is ObjectResourceRole {
@@ -352,6 +370,40 @@ function remapDraft(draft: CityDraft, cityId: string, ids: Map<string, string>):
   }
   if (draft.linkLimits) {
     next.linkLimits = draft.linkLimits.map((limit) => ({ ...limit, flowId: ids.get(limit.flowId) ?? limit.flowId }))
+  }
+  if (draft.waterSources) {
+    next.waterSources = draft.waterSources.map((source) => ({ ...source, objectId: ids.get(source.objectId) ?? source.objectId }))
+  }
+  if (draft.reservoirs) {
+    next.reservoirs = draft.reservoirs.map((reservoir) => ({ ...reservoir, objectId: ids.get(reservoir.objectId) ?? reservoir.objectId }))
+  }
+  if (draft.waterDistribution) {
+    next.waterDistribution = draft.waterDistribution.map((main) => ({
+      ...main,
+      objectId: ids.get(main.objectId) ?? main.objectId,
+      reservoirObjectId: ids.get(main.reservoirObjectId) ?? main.reservoirObjectId,
+    }))
+  }
+  if (draft.resourceDemands) {
+    next.resourceDemands = draft.resourceDemands.map((demand) => ({
+      ...demand,
+      objectId: ids.get(demand.objectId) ?? demand.objectId,
+    }))
+  }
+  if (draft.resourceConsumption) {
+    next.resourceConsumption = draft.resourceConsumption.map((record) => ({ ...record }))
+  }
+  if (draft.populations) {
+    next.populations = draft.populations.map((population) => ({
+      ...population,
+      objectId: ids.get(population.objectId) ?? population.objectId,
+    }))
+  }
+  if (draft.productionProcesses) {
+    next.productionProcesses = draft.productionProcesses.map((process) => ({
+      ...process,
+      objectId: ids.get(process.objectId) ?? process.objectId,
+    }))
   }
   if (draft.energyExampleBackup) {
     next.energyExampleBackup = remapDraft(draft.energyExampleBackup, cityId, ids)

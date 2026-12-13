@@ -4,7 +4,7 @@ The habitat slice below is implemented. The rest of this roadmap is still a prop
 
 ## Implemented: habitat
 
-`template:habitat` cites `resource:electricity` and does not write a consumption. `habitatParts` builds a plinth, body, floor bands, roof, ridge, door, and windows from the stored size. `CityObjectMesh` draws that for a residential habitat that is not a GLB. A residential habitat is `facilityType: 'habitat'`, or an older object whose `facilityType` is absent and whose category is `category:habitat`. Aurora North and East habitats are the second kind. Their records are not rewritten. The inspector edits the electricity role through the existing draft, and a blank rate stays absent. `sampleElectricityRole` skips habitats, so the training action does not fill 40 kWh for them. Older drafts that omit `resourceRefs` still load. `template:energy-source` is the solar facility. `solarParts` draws it from the stored size, and the same electricity role records production. A direct connection still needs an entered line limit before `calculateEnergyBalance` reports delivery.
+`template:habitat` cites `resource:electricity` and does not write a consumption. `habitatParts` builds a plinth, body, floor bands, roof, ridge, door, and windows from the stored size. `CityObjectMesh` draws that for a residential habitat that is not a GLB. A residential habitat is `facilityType: 'habitat'`, or an older object whose `facilityType` is absent and whose category is `category:habitat`. Aurora North and East habitats are the second kind. Their records are not rewritten. The inspector edits the electricity role through the existing draft, and a blank rate stays absent. `sampleElectricityRole` skips habitats, so the training action does not fill 40 kWh for them. Older drafts that omit `resourceRefs` still load. `template:energy-source` is the solar facility. `solarParts` draws it from the stored size, and the same electricity role records production. A direct connection still needs an entered line limit before `calculateEnergyBalance` reports delivery. `template:healthcare` and `template:education` are placeable civic facilities. They cite no resource and write no rate. `healthcareParts` and `educationParts` draw them until a model representation replaces the mesh. `template:controlled-environment-agriculture` maps to the food zone and writes no yield. `template:water-treatment` cites `resource:potable-water`, maps to the water zone, and writes no volume. Neither placement creates a flow. Food production and water balance are not calculated.
 
 ## Order
 
@@ -85,8 +85,15 @@ More architectural styles, vegetation, districts, and level of detail. None of t
 - `npm run typecheck`.
 - Browser: place the habitat in the editor, set a consumption, reload, confirm the mesh and the number. Open the viewer and confirm the tools are absent. Open Aurora and confirm its demo electricity path still draws.
 
+## Resource-based economy
+
+The operating model is the resource-based economy section of the [resource system page](resource-system.md). Internal allocation is physical. Money is not an input to a city balance. The status of each family is on that page and is not repeated here as finished work.
+
+The progression that page records, after the accounts already in the source, is food yield, industrial recipes, waste recovery, a city simulation that keeps incompatible units apart, and an external physical exchange. A residential headcount and an entered per-person request are already in `src/domain/resource-economy.ts`. The Economy view shows those reports and does not make an unimplemented family look calculated. A production process can be stored on a workshop or a production facility; NeoTerra does not store one, and the calculated output is not supply. Food, heat, and waste are not started. Bands 5A through 5E and the demand allocator in `src/domain/resource-economy.ts` stay the history of what was built. This list does not move them.
+
 ## Related
 
 - [Audit](audit.md)
 - [Target architecture](target-architecture.md)
 - [Circular city plan](circular-plan.md)
+- [Resource system](resource-system.md)

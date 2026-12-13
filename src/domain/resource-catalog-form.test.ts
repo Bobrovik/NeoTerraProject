@@ -27,6 +27,29 @@ describe('resource catalog card draft', () => {
     expect(applied.catalog.cards[0]?.evidence).toEqual([])
   })
 
+  it('reads produces and uses ids without treating other roles as those links', () => {
+    const card = createCardDraft({ id: 'card:basin', kind: 'source', createdAt: now })
+    const applied = applyCardDraft(emptyResourceCatalog(), { ...card, name: 'Basin' }, now)
+    expect(applied.ok).toBe(true)
+    if (!applied.ok) {
+      return
+    }
+    const stored = applied.catalog.cards[0]
+    expect(stored).toBeDefined()
+    if (!stored) {
+      return
+    }
+    const draft = cardToDraft(stored, [
+      { id: 'link:produces', role: 'produces', sourceId: 'card:basin', resourceId: 'card:water' },
+      { id: 'link:other-produces', role: 'produces', sourceId: 'card:other', resourceId: 'card:ore' },
+      { id: 'link:uses', role: 'uses', consumerId: 'card:basin', resourceId: 'card:power' },
+      { id: 'link:related', role: 'related', fromId: 'card:basin', toId: 'card:ore' },
+      { id: 'link:depends', role: 'depends-on', fromId: 'card:water', toId: 'card:basin' },
+    ])
+    expect(draft.producedResourceIds).toEqual(['card:water'])
+    expect(draft.usedResourceIds).toEqual(['card:power'])
+  })
+
   it('rejects a non-numeric value instead of storing zero', () => {
     const draft = createCardDraft({ id: 'card:ore', kind: 'resource', createdAt: now })
     draft.quantities = [withValue({ ...draft.physicalAbundance, id: 'qty:mass', quantityKind: 'mass' }, 'many', 'kg', 'Mass')]

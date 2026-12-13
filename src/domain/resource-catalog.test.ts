@@ -324,6 +324,21 @@ describe('catalog card deletion', () => {
     expect(consumer.ok && consumer.catalog.links.map((item) => item.id)).toEqual(['link:basin-water', 'link:basin-ore'])
   })
 
+  it('removes related and depends-on links that cite the deleted card', () => {
+    const catalog = linked()
+    catalog.links.push(
+      { id: 'link:water-ore', role: 'related', fromId: 'card:water', toId: 'card:ore' },
+      { id: 'link:ore-water', role: 'depends-on', fromId: 'card:ore', toId: 'card:water' },
+    )
+    const removed = deleteCatalogCard(catalog, 'card:water')
+    expect(removed.ok).toBe(true)
+    if (!removed.ok) {
+      return
+    }
+    expect(removed.catalog.links.map((item) => item.id)).toEqual(['link:basin-ore'])
+    expect(removed.catalog.cards.map((item) => item.id)).toEqual(['card:ore', 'card:basin', 'card:plant'])
+  })
+
   it('leaves a missing id unchanged and keeps the catalog list as the page after deletion', () => {
     const catalog = linked()
     const missing = deleteCatalogCard(catalog, 'card:missing')

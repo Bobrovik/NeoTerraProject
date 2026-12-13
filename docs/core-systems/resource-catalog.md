@@ -59,7 +59,7 @@ Card status `draft | verified | archived` is not scientific verification.
 | `related` | Two resource cards, undirected | `link:related:{sortedA}:{sortedB}` |
 | `depends-on` | Two resource cards, directed | `link:depends:{from}:{to}` |
 
-A link that cites a missing card, or the wrong kind, is rejected. A link does not store a rate. `linkEnds` in `src/domain/resource-network.ts` returns the two ids for every role. Callers that assume `consumerId` on every link are wrong for `related` and `depends-on`.
+A link that cites a missing card, or the wrong kind, is rejected. A link does not store a rate. `linkEnds` in `src/domain/resource-network.ts` returns the two ids for every role. `produces` and `uses` store `resourceId`. `related` and `depends-on` store `fromId` and `toId`. Deleting a card removes every link that cites its id.
 
 The network page reads the stored user catalog. It does not merge the built-in library, so hundreds of built-in resources do not become “no source or consumer” warnings. The graph is plain SVG in three columns. Above 18 visible nodes it asks for a focus before drawing.
 

@@ -182,7 +182,7 @@ export type CatalogSource = {
   load(): Promise<CatalogSnapshot>
 }
 
-export type CityViewMode = 'overview' | 'layout' | 'systems' | 'map'
+export type CityViewMode = 'overview' | 'layout' | 'systems' | 'map' | 'economy'
 export type CameraView = 'perspective' | 'top'
 export type LayoutTool = 'select' | 'place' | 'road'
 

@@ -1,5 +1,11 @@
 import type { LinkLimit, ObjectResourceRole } from './balance'
-import { validateCityPlan, type CityPlan } from './city-plan'
+import { dropWaterAccounts, isReservoirFacility, isWaterSourceFacility, surfaceFreshwaterResourceId, type ReservoirRecord, type WaterSourceRecord } from './water-storage'
+import { demoWaterDistribution, dropWaterDistribution, isWaterDistributionFacility, type WaterDistributionRecord } from './water-distribution'
+import { demoPopulations, demoResourceDemands, dropResourceEconomy, type PopulationRecord, type ResourceConsumptionRecord, type ResourceDemandRecord } from './resource-economy'
+import { dropProduction, isProductionFacility, type ProductionProcess } from './production'
+import { builtinResourceIds } from './civilization-resources'
+import { neoterraCityId, neoterraCityPlan, validateCityPlan, type CityPlan } from './city-plan'
+import { isResidentialHabitat } from './habitat-geometry'
 import { sampleElectricityRole, sampleEnergyAssumptions } from './energy-view'
 import type {
   CatalogSnapshot,
@@ -39,6 +45,20 @@ export type CityDraft = {
   linkLimits?: LinkLimit[]
   /** Absent means this city has no masterplan. Placement still saves. */
   plan?: CityPlan
+  /** Absent means no surface-water source has been entered. An empty list is not written. */
+  waterSources?: WaterSourceRecord[]
+  /** Absent means no reservoir stock has been entered. An empty list is not written. */
+  reservoirs?: ReservoirRecord[]
+  /** Absent means no surface-water main has been entered. A record may name the reservoir and still omit every quantity. */
+  waterDistribution?: WaterDistributionRecord[]
+  /** Absent means no resource demand has been entered. A record may name an object and still omit every quantity. */
+  resourceDemands?: ResourceDemandRecord[]
+  /** Absent means no actual consumption has been entered. It is not an allocation. */
+  resourceConsumption?: ResourceConsumptionRecord[]
+  /** Absent means no population has been entered. A record may name a residence and still omit the headcount. */
+  populations?: PopulationRecord[]
+  /** Absent means no production process has been entered. A workshop does not create one. */
+  productionProcesses?: ProductionProcess[]
   /** The city as it was before the first tutorial change. A later example load or sample apply keeps this copy. */
   energyExampleBackup?: CityDraft
 }
@@ -65,12 +85,21 @@ export function draftFromSnapshot(snapshot: CatalogSnapshot, cityId: string): Ci
   }
   const systems = snapshot.systems.filter((system) => system.cityId === cityId)
   const systemIds = new Set(systems.map((system) => system.id))
+  const objects = snapshot.objects.filter((object) => object.cityId === cityId).map(clone)
+  const objectIds = new Set(objects.map((object) => object.id))
+  const waterDistribution = demoWaterDistribution(cityId, objectIds)
+  const resourceDemands = demoResourceDemands(cityId, objectIds)
+  const populations = demoPopulations(cityId, objectIds)
   return {
     cityId,
-    objects: snapshot.objects.filter((object) => object.cityId === cityId).map(clone),
+    objects,
     systems: systems.map(clone),
     flows: snapshot.flows.filter((flow) => systemIds.has(flow.systemId)).map(clone),
     roads: snapshot.roads.filter((road) => road.cityId === cityId).map(clone),
+    ...(cityId === neoterraCityId ? { plan: neoterraCityPlan() } : {}),
+    ...(waterDistribution ? { waterDistribution } : {}),
+    ...(resourceDemands ? { resourceDemands } : {}),
+    ...(populations ? { populations } : {}),
   }
 }
 
@@ -193,12 +222,12 @@ export function deleteObject(draft: CityDraft, objectId: string): CityDraft {
     const points = road.points.filter((point) => point.kind !== 'object' || point.objectId !== objectId)
     return points.length >= 2 ? [{ ...road, points }] : []
   })
-  return syncMembership(dropRates({
+  return syncMembership(dropProduction(dropResourceEconomy(dropWaterDistribution(dropWaterAccounts(dropRates({
     ...draft,
     objects: draft.objects.filter((object) => object.id !== objectId),
     flows,
     roads,
-  }, { objectId, flowIds: removedFlowIds }))
+  }, { objectId, flowIds: removedFlowIds }), objectId), objectId), objectId), objectId))
 }
 
 export function upsertRoad(draft: CityDraft, road: Road): CityDraft {
@@ -446,6 +475,7 @@ export function validateCityDraft(draft: CityDraft, snapshot: CatalogSnapshot): 
   const issues: string[] = []
   const categories = new Set(snapshot.categories.map((category) => category.id))
   const resources = new Set(snapshot.resourceTypes.map((resource) => resource.id))
+  const productionResources = new Set([...resources, ...builtinResourceIds])
   const objectIds = new Set<string>()
 
   for (const object of draft.objects) {
@@ -504,6 +534,109 @@ export function validateCityDraft(draft: CityDraft, snapshot: CatalogSnapshot): 
           issues.push(`Link ${flow.id} uses ${endpoint}, which is not a member of ${system.id}.`)
         }
       }
+    }
+  }
+
+  if (draft.waterSources) {
+    const seenSources = new Set<string>()
+    for (const source of draft.waterSources) {
+      if (seenSources.has(source.objectId)) issues.push(`Object ${source.objectId} has more than one water source account.`)
+      seenSources.add(source.objectId)
+      const object = draft.objects.find((item) => item.id === source.objectId)
+      if (!object) issues.push(`A water source refers to missing object ${source.objectId}.`)
+      else if (!isWaterSourceFacility(object)) issues.push(`A water source account is stored on ${source.objectId}, which is not a water source.`)
+      if (source.resourceTypeId !== surfaceFreshwaterResourceId || !resources.has(source.resourceTypeId)) {
+        issues.push(`A water source refers to missing resource ${source.resourceTypeId}.`)
+      }
+    }
+  }
+
+  if (draft.reservoirs) {
+    const seenReservoirs = new Set<string>()
+    for (const reservoir of draft.reservoirs) {
+      if (seenReservoirs.has(reservoir.objectId)) issues.push(`Object ${reservoir.objectId} has more than one reservoir account.`)
+      seenReservoirs.add(reservoir.objectId)
+      const object = draft.objects.find((item) => item.id === reservoir.objectId)
+      if (!object) issues.push(`A reservoir refers to missing object ${reservoir.objectId}.`)
+      else if (!isReservoirFacility(object)) issues.push(`A reservoir account is stored on ${reservoir.objectId}, which is not a reservoir.`)
+      if (reservoir.resourceTypeId !== surfaceFreshwaterResourceId || !resources.has(reservoir.resourceTypeId)) {
+        issues.push(`A reservoir refers to missing resource ${reservoir.resourceTypeId}.`)
+      }
+    }
+  }
+
+  if (draft.waterDistribution) {
+    const seenMains = new Set<string>()
+    for (const main of draft.waterDistribution) {
+      if (seenMains.has(main.objectId)) issues.push(`Object ${main.objectId} has more than one distribution account.`)
+      seenMains.add(main.objectId)
+      const object = draft.objects.find((item) => item.id === main.objectId)
+      if (!object) issues.push(`A water main refers to missing object ${main.objectId}.`)
+      else if (!isWaterDistributionFacility(object)) issues.push(`A distribution account is stored on ${main.objectId}, which is not a water distribution node.`)
+      const reservoir = draft.objects.find((item) => item.id === main.reservoirObjectId)
+      if (!reservoir) issues.push(`A water main refers to missing reservoir ${main.reservoirObjectId}.`)
+      else if (!isReservoirFacility(reservoir)) issues.push(`A water main leaves ${main.reservoirObjectId}, which is not a reservoir.`)
+      if (main.resourceTypeId !== surfaceFreshwaterResourceId || !resources.has(main.resourceTypeId)) {
+        issues.push(`A water main refers to missing resource ${main.resourceTypeId}.`)
+      }
+    }
+  }
+
+  if (draft.resourceDemands) {
+    const seenDemands = new Set<string>()
+    const seenPairs = new Set<string>()
+    for (const demand of draft.resourceDemands) {
+      if (seenDemands.has(demand.id)) issues.push(`Demand ${demand.id} is stored more than once.`)
+      seenDemands.add(demand.id)
+      const pair = `${demand.objectId}\n${demand.resourceTypeId}`
+      if (seenPairs.has(pair)) issues.push(`Object ${demand.objectId} has more than one demand for ${demand.resourceTypeId}.`)
+      seenPairs.add(pair)
+      if (!objectIds.has(demand.objectId)) issues.push(`A demand refers to missing object ${demand.objectId}.`)
+      if (!resources.has(demand.resourceTypeId)) issues.push(`A demand refers to missing resource ${demand.resourceTypeId}.`)
+    }
+  }
+
+  if (draft.populations) {
+    const seenPopulations = new Set<string>()
+    const seenHomes = new Set<string>()
+    for (const population of draft.populations) {
+      if (seenPopulations.has(population.id)) issues.push(`Population ${population.id} is stored more than once.`)
+      seenPopulations.add(population.id)
+      if (seenHomes.has(population.objectId)) issues.push(`Object ${population.objectId} has more than one population record.`)
+      seenHomes.add(population.objectId)
+      const object = draft.objects.find((item) => item.id === population.objectId)
+      if (!object) issues.push(`A population refers to missing object ${population.objectId}.`)
+      else if (!isResidentialHabitat(object)) issues.push(`A population is stored on ${population.objectId}, which is not a residence.`)
+    }
+  }
+
+  if (draft.productionProcesses) {
+    const seenProcesses = new Set<string>()
+    const seenObjects = new Set<string>()
+    for (const process of draft.productionProcesses) {
+      if (seenProcesses.has(process.id)) issues.push(`Production process ${process.id} is stored more than once.`)
+      seenProcesses.add(process.id)
+      if (seenObjects.has(process.objectId)) issues.push(`Object ${process.objectId} has more than one production process.`)
+      seenObjects.add(process.objectId)
+      const object = draft.objects.find((item) => item.id === process.objectId)
+      if (!object) issues.push(`A production process refers to missing object ${process.objectId}.`)
+      else if (!isProductionFacility(object)) issues.push(`A production process is stored on ${process.objectId}, which is not a workshop or a production facility.`)
+      for (const input of process.inputs) {
+        if (!productionResources.has(input.resourceTypeId)) issues.push(`A production input refers to missing resource ${input.resourceTypeId}.`)
+      }
+      for (const output of process.outputs) {
+        if (!productionResources.has(output.resourceTypeId)) issues.push(`A production output refers to missing resource ${output.resourceTypeId}.`)
+      }
+    }
+  }
+
+  if (draft.resourceConsumption) {
+    const demandIds = new Set((draft.resourceDemands ?? []).map((demand) => demand.id))
+    const seenConsumption = new Set<string>()
+    for (const record of draft.resourceConsumption) {
+      if (seenConsumption.has(record.demandId)) issues.push(`Demand ${record.demandId} has more than one consumption record.`)
+      seenConsumption.add(record.demandId)
+      if (!demandIds.has(record.demandId)) issues.push(`Consumption refers to missing demand ${record.demandId}.`)
     }
   }
 

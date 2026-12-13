@@ -3,7 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import type { PlanDraw } from '../domain/city-plan'
 import type { EnergyLineDraw, SupplyTone } from '../domain/energy-view'
-import { resolveFlowSegments } from '../domain/flows'
+import { resolveFlowSegments, type FlowSegment } from '../domain/flows'
 import type { CameraView, CityObject, CityViewMode, LayoutTool, ResourceFlow, ResourceType, Road, Vec3 } from '../domain/types'
 import { CityObjectMesh } from './CityObjectMesh'
 import { EnergyCard } from './EnergyCard'
@@ -11,11 +11,11 @@ import { EnergyGrid } from './EnergyGrid'
 import { FlowLines } from './FlowLines'
 import { PlanOverlay } from './PlanOverlay'
 import { RoadLines } from './RoadLines'
-import { StarField } from './StarField'
 
 export function CityScene({
   objects,
   flows,
+  distributionSegments = [],
   roads,
   resourceTypes,
   mode,
@@ -42,6 +42,7 @@ export function CityScene({
 }: {
   objects: CityObject[]
   flows: ResourceFlow[]
+  distributionSegments?: FlowSegment[]
   roads: Road[]
   resourceTypes: ResourceType[]
   mode: CityViewMode
@@ -79,7 +80,6 @@ export function CityScene({
   return (
     <Canvas camera={{ position: [48, 36, 48], fov: 42, near: 0.5, far: 8000 }} dpr={[1, 1.5]}>
       <color attach="background" args={['#05070d']} />
-      <StarField count={1200} radius={520} size={1.5} sizeAttenuation={false} />
       <ambientLight intensity={0.62} />
       <directionalLight position={[40, 60, 20]} intensity={1.15} />
       <gridHelper args={mode === 'layout' ? [160, 40, '#6d8294', '#2a3844'] : [140, 28, '#3d4e5c', '#24303a']} />
@@ -155,7 +155,7 @@ export function CityScene({
           }}
         />
       ) : null}
-      <FlowLines segments={segments} />
+      <FlowLines segments={[...segments, ...distributionSegments]} />
       {energyView ? <EnergyGrid lines={energyLines} /> : null}
       {selectionCard ? <EnergyCard position={selectionCard.position} title={selectionCard.title} lines={selectionCard.lines} /> : null}
       <OrbitControls makeDefault maxPolarAngle={camera === 'top' ? 0.35 : Math.PI / 2.05} minPolarAngle={camera === 'top' ? 0 : 0} target={[0, 0, 0]} />

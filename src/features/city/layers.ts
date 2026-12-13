@@ -48,15 +48,20 @@ export function colorForFlowKind(kind: LinkLayerKind, resourceTypes: ResourceTyp
   return resourceTypes.find((resource) => resource.flowKind === kind)?.color ?? linkLayerFallbackColors[kind]
 }
 
-export function linkLayerEntries(flows: ResourceFlow[], resourceTypes: ResourceType[]): LinkLayerEntry[] {
+export function linkLayerEntries(
+  flows: ResourceFlow[],
+  resourceTypes: ResourceType[],
+  infrastructureCounts: Partial<Record<LinkLayerKind, number>> = {},
+): LinkLayerEntry[] {
   return linkLayerKinds.map((kind) => {
     const count = flows.filter((flow) => flowKindFor(flow, resourceTypes) === kind).length
+    const infrastructure = infrastructureCounts[kind] ?? 0
     return {
       kind,
       label: linkLayerLabels[kind],
       color: colorForFlowKind(kind, resourceTypes),
-      count,
-      empty: count === 0,
+      count: count + infrastructure,
+      empty: count + infrastructure === 0,
     }
   })
 }

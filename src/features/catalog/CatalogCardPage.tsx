@@ -36,7 +36,7 @@ function newId(prefix: string): string {
 }
 
 export function CatalogCardPage({ mode }: { mode: 'new' | 'existing' }) {
-  const { t, language } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const { cardId } = useParams()
   const [stored, setStored] = useState(() => readResourceCatalog(localStorage))
@@ -567,11 +567,16 @@ function ResourceChoices({ resources, selected, onChange, label }: { resources: 
 
 function CardView({ card, links, cards, library }: { card: CatalogCard; links: CatalogLink[]; cards: CatalogCard[]; library: QuantityLibrary }) {
   const { t, language } = useI18n()
-  const produced = links.filter((link) => link.role === 'produces' && link.sourceId === card.id)
-  const used = links.filter((link) => link.role === 'uses' && link.consumerId === card.id)
-  const related = links.filter((link) => link.role === 'related' && (link.fromId === card.id || link.toId === card.id))
-  const dependencies = links.filter((link) => link.role === 'depends-on' && link.fromId === card.id)
   const nameOf = (id: string) => cards.find((item) => item.id === id)?.name.trim() || t('catalog.untitled')
+  const producedNames = links.flatMap((link) => link.role === 'produces' && link.sourceId === card.id ? [nameOf(link.resourceId)] : [])
+  const usedNames = links.flatMap((link) => link.role === 'uses' && link.consumerId === card.id ? [nameOf(link.resourceId)] : [])
+  const relatedNames = links.flatMap((link) => {
+    if (link.role !== 'related' || (link.fromId !== card.id && link.toId !== card.id)) {
+      return []
+    }
+    return [nameOf(link.fromId === card.id ? link.toId : link.fromId)]
+  })
+  const dependencyNames = links.flatMap((link) => link.role === 'depends-on' && link.fromId === card.id ? [nameOf(link.toId)] : [])
   const grouped = (groups: Array<MeasuredQuantity['aspect'] | undefined>) => card.quantities.filter((quantity) => groups.includes(quantity.aspect))
   return (
     <>
@@ -591,8 +596,8 @@ function CardView({ card, links, cards, library }: { card: CatalogCard; links: C
           {card.applications && card.applications.length > 0 ? <p>{t('catalog.applications')}: {card.applications.join(', ')}</p> : null}
           <p>{scarcityLabel(t, card.scarcity)} · {priorityLabel(t, card.priority)} · {statusLabel(t, card.status)}</p>
           {card.image ? <p>{imageLabel(t, card.image.kind)}: {card.image.url}</p> : null}
-          {related.length > 0 ? <p>{t('catalog.related')}: {related.map((link) => nameOf(link.fromId === card.id ? link.toId : link.fromId)).join(', ')}</p> : null}
-          {dependencies.length > 0 ? <p>{t('catalog.dependencies')}: {dependencies.map((link) => nameOf(link.toId)).join(', ')}</p> : null}
+          {relatedNames.length > 0 ? <p>{t('catalog.related')}: {relatedNames.join(', ')}</p> : null}
+          {dependencyNames.length > 0 ? <p>{t('catalog.dependencies')}: {dependencyNames.join(', ')}</p> : null}
           <p className={controls.muted}>{t('card.created')} {card.createdAt} · {t('card.modified')} {card.updatedAt}</p>
         </div>
       </section>
@@ -628,7 +633,7 @@ function CardView({ card, links, cards, library }: { card: CatalogCard; links: C
         {grouped(['operation']).map((quantity) => <QuantityText key={quantity.id} quantity={quantity} evidence={card.evidence} library={library} />)}
         {card.kind === 'source' ? (
           <>
-            <p>{produced.length === 0 ? t('card.producesNone') : t('card.produces', { name: produced.map((link) => nameOf(link.resourceId)).join(', ') })}</p>
+            <p>{producedNames.length === 0 ? t('card.producesNone') : t('card.produces', { name: producedNames.join(', ') })}</p>
             <QuantityText label={accountLabel(t, 'productionVolume')} quantity={card.sourceProfile?.productionVolume} evidence={card.evidence} library={library} />
             <QuantityText label={accountLabel(t, 'outputPerTime')} quantity={card.sourceProfile?.outputPerTime} evidence={card.evidence} library={library} />
             <QuantityText label={accountLabel(t, 'maxCapacity')} quantity={card.sourceProfile?.maxCapacity} evidence={card.evidence} library={library} />
@@ -642,7 +647,7 @@ function CardView({ card, links, cards, library }: { card: CatalogCard; links: C
         ) : null}
         {card.kind === 'consumer' ? (
           <>
-            <p>{used.length === 0 ? t('card.usesNone') : t('card.uses', { name: used.map((link) => nameOf(link.resourceId)).join(', ') })}</p>
+            <p>{usedNames.length === 0 ? t('card.usesNone') : t('card.uses', { name: usedNames.join(', ') })}</p>
             <QuantityText label={accountLabel(t, 'quantityUsed')} quantity={card.consumerProfile?.quantityUsed} evidence={card.evidence} library={library} />
             {card.consumerProfile?.timeUnit ? <p>{t('card.labeled', { label: t('card.timeUnit'), name: card.consumerProfile.timeUnit })}</p> : null}
             <QuantityText label={accountLabel(t, 'peakLoad')} quantity={card.consumerProfile?.peakLoad} evidence={card.evidence} library={library} />

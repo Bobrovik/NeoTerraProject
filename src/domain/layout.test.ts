@@ -408,7 +408,7 @@ describe('layout editor', () => {
         cityId: 'city:aurora',
         objects: demoSnapshot.objects.filter((object) => object.cityId === 'city:aurora'),
         systems: demoSnapshot.systems.filter((system) => system.cityId === 'city:aurora'),
-        flows: demoSnapshot.flows,
+        flows: demoSnapshot.flows.filter((flow) => flow.systemId === 'system:aurora:energy'),
         roads: demoSnapshot.roads.filter((road) => road.cityId === 'city:aurora'),
       }],
     }), demoSnapshot)
@@ -730,7 +730,7 @@ describe('layout editor', () => {
     expect(restored.resourceRoles).toBeUndefined()
     expect(restored.linkLimits).toBeUndefined()
     expect(restored.energyExampleBackup).toBeUndefined()
-    expect(demoSnapshot.cities.map((city) => city.id)).toEqual(['city:aurora', 'city:meridian'])
+    expect(demoSnapshot.cities.map((city) => city.id)).toEqual(['city:aurora', 'city:meridian', 'city:neoterra'])
   })
 })
 

@@ -27,7 +27,7 @@ describe('user cities', () => {
     expect(merged.objects.filter((object) => object.cityId === 'city:harbor').map((object) => object.id)).toEqual(['object:harbor:hub'])
     expect(merged.objects.filter((object) => object.cityId === 'city:aurora')).toEqual(demoSnapshot.objects.filter((object) => object.cityId === 'city:aurora'))
     expect(merged.objects.filter((object) => object.cityId === 'city:meridian')).toEqual(demoSnapshot.objects.filter((object) => object.cityId === 'city:meridian'))
-    expect(merged.flows.filter((flow) => flow.systemId.startsWith('system:aurora'))).toEqual(demoSnapshot.flows)
+    expect(merged.flows.filter((flow) => flow.systemId.startsWith('system:aurora'))).toEqual(demoSnapshot.flows.filter((flow) => flow.systemId.startsWith('system:aurora')))
   })
 
   it('rejects a duplicate city id and a latitude outside WGS84', () => {

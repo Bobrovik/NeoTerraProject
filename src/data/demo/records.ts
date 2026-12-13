@@ -1,3 +1,4 @@
+import { neoterraCity, neoterraEnergy, neoterraFlows, neoterraObjects, neoterraRoads } from './neoterra'
 import type {
   CatalogDocument,
   CatalogSnapshot,
@@ -63,6 +64,30 @@ export const categories: ObjectCategory[] = [
     color: '#d08a86',
   },
   {
+    id: 'category:healthcare',
+    name: 'Healthcare',
+    description: 'Places for care. Placement does not assign a resource rate.',
+    color: '#d7b7c0',
+  },
+  {
+    id: 'category:education',
+    name: 'Education',
+    description: 'Places for learning. Placement does not assign a resource rate.',
+    color: '#b7c6d8',
+  },
+  {
+    id: 'category:agriculture',
+    name: 'Agriculture',
+    description: 'Controlled-environment food production. Placement does not assign a yield.',
+    color: '#7dcea0',
+  },
+  {
+    id: 'category:water',
+    name: 'Water',
+    description: 'Treatment and filtration. Placement does not assign a volume.',
+    color: '#7eb6d6',
+  },
+  {
     id: 'category:civic',
     name: 'Civic',
     description: 'Shared spaces that are not assigned to one supply system.',
@@ -86,6 +111,14 @@ export const resourceTypes: ResourceType[] = [
     color: '#7eb6d6',
     flowKind: 'water',
     description: 'Drinking water. Defined so a later system can reference it. No water flows exist yet.',
+  },
+  {
+    id: 'resource:water.surface-freshwater',
+    name: 'Surface freshwater',
+    unit: 'm3',
+    color: '#6aa8c4',
+    flowKind: 'water',
+    description: 'The same identity as the catalog card for rivers, lakes, and reservoirs a city can draw on. The display unit is not a stored volume. It is not potable water.',
   },
   {
     id: 'resource:materials',
@@ -144,6 +177,7 @@ export const cities: City[] = [
     developmentStatus: 'concept',
     reliability: hypothesis('A second layout, included so the shell is not tied to one city shape.'),
   },
+  neoterraCity,
 ]
 
 const auroraObjects: CityObject[] = [
@@ -586,11 +620,11 @@ export const roads: Road[] = [
 export const demoSnapshot: CatalogSnapshot = {
   cities,
   categories,
-  objects: [...auroraObjects, ...meridianObjects],
+  objects: [...auroraObjects, ...meridianObjects, ...neoterraObjects],
   resourceTypes,
-  systems: [auroraEnergy],
-  flows: auroraFlows,
-  roads,
+  systems: [auroraEnergy, neoterraEnergy],
+  flows: [...auroraFlows, ...neoterraFlows],
+  roads: [...roads, ...neoterraRoads],
   documents,
   tasks,
 }

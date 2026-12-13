@@ -26,6 +26,13 @@ docs/               this manual and earlier notes
 | `search.ts` | `searchCatalog` over the city snapshot |
 | `system-graph.ts` | SVG layout for one system |
 | `balance.ts` | `calculateEnergyBalance` for the energy display |
+| `resource-solver.ts` | Electricity-only lookup. Other resource ids are unsupported |
+| `water-treatment.ts` | Explicit potable-water treatment account. Not registered and not stored on a draft |
+| `water-storage.ts` | Surface-freshwater source availability and reservoir stock. Optional draft fields. Not registered |
+| `water-distribution.ts` | Surface-freshwater distribution from a reservoir. Optional draft field. Not registered |
+| `resource-economy.ts` | Demand, priority allocation, actual consumption, and an optional residential headcount. Not registered |
+| `production.ts` | One optional production process. It does not feed electricity, treatment, storage, or allocation |
+| `resource-dashboard.ts` | Read-only city economy report. It does not allocate |
 | `resource-catalog.ts` | Card parser, version 1 |
 | `resource-catalog-form.ts` | Draft to card |
 | `resource-catalog-view.ts` | List filters |

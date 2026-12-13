@@ -1,6 +1,6 @@
 # Circular city planning proposal
 
-Bands 1 and 2 are in the source. `src/domain/city-plan.ts` defines the plan, the reference template, the geometry, and the warnings. A city draft may store an optional `plan`. Aurora and Meridian do not receive one unless someone uses Create reference plan. The editor draws that plan with `planOverlay` and can change one cell's function. It does not generate buildings. Bands 3 through 6 remain proposals. `calculateEnergyBalance` is unchanged.
+Bands 1 and 2 are in the source. `src/domain/city-plan.ts` defines the plan, the reference template, the geometry, and the warnings. A city draft may store an optional `plan`. Aurora and Meridian do not receive one unless someone uses Create reference plan. The editor draws that plan with `planOverlay` and can change one cell's function. It does not generate buildings. Healthcare, Education, controlled-environment agriculture, and water treatment are placeable. The visual-style id, plan roads, and the remaining archetypes are still proposals. Food production is not calculated, and there is no city-wide water balance. `calculateEnergyBalance` is unchanged. The [resource system page](resource-system.md) records the shared account and the resource-based economy, including the stages that are not in the source. Its electricity lookup is in the source. A water treatment calculation exists for an explicit input and is not registered. Surface-water source availability, reservoir stock, and distribution from a reservoir are separate explicit accounts on that page. An entered surface-freshwater demand can be allocated from delivered water. Population demand and the rest of the water lifecycle remain a proposal. Food, materials, and waste solvers are not. NeoTerra (`city:neoterra`) is a demonstration layout on this reference plan. Sector 7 of the research ring is set to manufacturing because the reference rings have no manufacturing band. Research, culture, recycling, transport, and a core civic hall have no placeable template, so the layout does not invent them.
 
 The [city model](../core-systems/city.md) describes the current records. The [audit](audit.md) is the inventory. The [roadmap](roadmap.md) records the habitat and solar slices that are already built. This page is the next planning direction. It does not replace those records.
 
@@ -102,18 +102,36 @@ These functions name zones and, later, building archetypes. They are not twelve 
 | `core` | Dome functions: systems coordination, learning, care, communications | No object |
 | `residential` | Homes | `template:habitat`, `category:habitat` |
 | `research` | Laboratories and science | No object |
-| `education` | Learning outside the research buildings | No object. The dome description includes education, so a core cell also allows it |
-| `healthcare` | Care, including the child care named in the dome | No object. A core cell also allows it |
+| `education` | Learning outside the research buildings | `template:education`, `category:education`. A core cell also allows it |
+| `healthcare` | Care, including the child care named in the dome | `template:healthcare`, `category:healthcare`. A core cell also allows it |
 | `culture` | Arts, gathering, exercise, recreation | No object |
-| `food` | Growing, and access to meals | No object. Dining stays in this function |
+| `food` | Growing, and access to meals | `template:controlled-environment-agriculture`, `category:agriculture`. Placement sets no yield. Dining stays in this function |
 | `manufacturing` | Making goods and equipment | `template:workshop`, `template:production-facility`, `category:production` |
 | `energy` | Renewable supply | `template:energy-source`, `category:energy` |
-| `water` | Irrigation, filtration, and later supply | No object. The water layer is still an empty toggle |
+| `water` | Irrigation, filtration, and later supply | `template:water-treatment` cites `resource:potable-water`. `template:water-source` and `template:reservoir` cite `resource:water.surface-freshwater`. Placement sets no volume. The water layer toggle is still empty |
 | `recycling` | Recovery of materials | No object. The circular-city page does not name this belt. It is included because a resource economy has to recover materials |
 | `transport` | Movement of people and goods inside the plan | No passenger system. `template:distribution-center` remains a resource hub |
 | `ecology` | Gardens, parks, and outer open land | No object |
 
-`objectPlanFunction` reads the current object. `habitat`, including a missing facility type with `category:habitat`, is `residential`. `energy-source` is `energy`. `workshop` and `production-facility` are `manufacturing`. A `facilityType` that is already one of the function ids, such as `healthcare` or `education`, uses that function. `distribution-center` is unmapped. A warning does not call it a shop or a transveyor.
+`objectPlanFunction` reads the current object. `habitat`, including a missing facility type with `category:habitat`, is `residential`. `energy-source` is `energy`. `workshop` and `production-facility` are `manufacturing`. `healthcare` and `education` use those functions, including a missing facility type whose category is `category:healthcare` or `category:education`. `controlled-environment-agriculture` is `food`. `water-treatment`, `water-source`, and `reservoir` are `water`. A missing facility type with `category:agriculture` or `category:water` uses the same mapping. Another `facilityType` that is already a function id uses that function. `distribution-center` is unmapped. A warning does not call it a shop or a transveyor.
+
+## Building layers
+
+A placed building keeps three records apart.
+
+| Layer | What it stores | Healthcare and education |
+| --- | --- | --- |
+| Function | `facilityType`, `categoryId`, and any `resourceRefs` | `healthcare` or `education`. Placement writes no resource reference and no rate |
+| Configuration | `placement.size`, and an optional electricity role | Size comes from the template. A blank rate stays absent. A typed zero stays zero |
+| Visual | `representation`, or the procedural parts when the representation is not a model | `healthcareParts` and `educationParts`. A model url replaces the mesh and leaves the other two layers in place |
+
+The 400 m care and learning distance is `proximityRules` on the stored plan. The building components do not copy that number. A warning still saves the object.
+
+Controlled-environment agriculture uses facility type `controlled-environment-agriculture`. `objectPlanFunction` maps it to `food`, and the stored food rule warns when the building is outside a food cell. The template writes no resource reference, no yield, and no link. Food production is not calculated.
+
+Water treatment uses facility type `water-treatment`. It maps to `water`, and the stored water rule warns when the building is outside a water cell. Placement cites the existing city type `resource:potable-water`. It writes no volume and creates no flow. `calculateWaterTreatment` is a separate explicit account and is not called from placement. A surface-water source and a reservoir use the same water cell. They cite `resource:water.surface-freshwater` and write no quantity. `reportWaterSource` and `calculateReservoirStock` are not called from placement. A surface-water distribution node uses the same water cell. It cites `resource:water.surface-freshwater` and writes no quantity. `calculateWaterDistribution` is not called from placement. A surface-water consumer uses the same water cell. It cites `resource:water.surface-freshwater` and writes no demand. `allocateResource` is not called from placement.
+
+`agricultureParts` and `waterTreatmentParts` draw the two meshes from the stored size. A model representation replaces either mesh and leaves the facility type, category, size, resource references, rates, placement, and connections in place.
 
 Manufacturing is in the taxonomy because the plan page redesigns industrial plants, and because the editor already has those two templates. It is not given a ring in the reference template. A manufacturing object on that template warns until a cell allows `manufacturing`.
 
@@ -222,7 +240,7 @@ The registry is code, like the building templates. It is not a new storage key a
 
 ## 7. Asset replacement
 
-The assignment path already exists in `CityObjectMesh`: a model URL wins, and the procedural mesh is the fallback for the two functions that have one. The proposal makes that fallback selectable.
+The assignment path already exists in `CityObjectMesh`: a model URL wins. Habitat, solar, healthcare, education, agriculture, and water treatment each have a procedural mesh that runs only when the representation is not a model. An optional `visualStyleId` is still a proposal.
 
 | Stored choice | Drawn mesh | Function and rates |
 | --- | --- | --- |
@@ -286,7 +304,7 @@ The first spatial feedback is the warning list in section 8, plus the electricit
 | Is a home in a residential belt? | The same pair | A population count |
 | Can care and learning be reached from homes? | The stored proximity distance | A street network or a travel time |
 | Is electricity connected and delivered? | The existing role, flow, and line limit | A rate from the fact that a line is drawn |
-| Is water available? | Nothing, until a water unit and interval exist | A volume in the waterway ring |
+| Is water available? | A source and a reservoir can cite surface freshwater. NeoTerra stores no quantity until one is entered. Treatment still cites potable water and does not run from placement | A throughput, a purification efficiency, or a volume taken from the waterway ring |
 | What is the environmental effect? | A warning when the rule says the function is outside its zone | An impact score |
 
 `calculateEnergyBalance` stays the electricity day. Production remains separate from delivered energy. A missing line limit remains unavailable. Sample assumptions stay on the training action.

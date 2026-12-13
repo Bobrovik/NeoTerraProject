@@ -83,7 +83,7 @@ describe('city project file', () => {
       cityId: aurora.id,
       objects: demoSnapshot.objects.filter((object) => object.cityId === aurora.id),
       systems: demoSnapshot.systems.filter((system) => system.cityId === aurora.id),
-      flows: demoSnapshot.flows,
+      flows: demoSnapshot.flows.filter((flow) => flow.systemId === 'system:aurora:energy'),
       roads: demoSnapshot.roads.filter((road) => road.cityId === aurora.id),
     }), demoSnapshot)
     expect(demoFile.ok).toBe(true)

@@ -1,5 +1,21 @@
+import { educationCategoryId, healthcareCategoryId } from './civic-geometry'
 import { habitatElectricityResourceId } from './habitat-geometry'
+import { agricultureCategoryId, agricultureFacilityType, potableWaterResourceId, waterCategoryId, waterTreatmentFacilityType } from './supply-geometry'
+import { reservoirFacilityType, surfaceFreshwaterResourceId, waterSourceFacilityType } from './water-storage'
+import { waterDistributionFacilityType } from './water-distribution'
+import { surfaceWaterConsumerFacilityType } from './resource-economy'
 import type { BuildingTemplate } from './layout'
+
+export const buildingTemplateGroups: { id: string; label: string }[] = [
+  { id: 'category:habitat', label: 'Residential' },
+  { id: healthcareCategoryId, label: 'Healthcare' },
+  { id: educationCategoryId, label: 'Education' },
+  { id: agricultureCategoryId, label: 'Agriculture' },
+  { id: waterCategoryId, label: 'Water' },
+  { id: 'category:energy', label: 'Energy' },
+  { id: 'category:production', label: 'Manufacturing' },
+  { id: 'category:distribution', label: 'Distribution' },
+]
 
 export const buildingTemplates: BuildingTemplate[] = [
   {
@@ -30,6 +46,83 @@ export const buildingTemplates: BuildingTemplate[] = [
     resourceRefs: [habitatElectricityResourceId],
     size: { x: 12, y: 8, z: 10 },
     representation: { kind: 'primitive', shape: 'box', color: '#8fbfa8' },
+  },
+  {
+    id: 'template:healthcare',
+    name: 'Healthcare',
+    facilityType: 'healthcare',
+    categoryId: healthcareCategoryId,
+    description: 'A care facility. Placement does not set an electricity rate or a resource requirement.',
+    size: { x: 16, y: 6, z: 12 },
+    representation: { kind: 'primitive', shape: 'box', color: '#d7b7c0' },
+  },
+  {
+    id: 'template:education',
+    name: 'Education',
+    facilityType: 'education',
+    categoryId: educationCategoryId,
+    description: 'A learning hall. Placement does not set an electricity rate or a resource requirement.',
+    size: { x: 22, y: 8, z: 14 },
+    representation: { kind: 'primitive', shape: 'box', color: '#b7c6d8' },
+  },
+  {
+    id: 'template:controlled-environment-agriculture',
+    name: 'Controlled environment agriculture',
+    facilityType: agricultureFacilityType,
+    categoryId: agricultureCategoryId,
+    description: 'A growing hall for hydroponic, aeroponic, or aquaponic production. Placement does not set a yield, a population coverage, or a resource rate, and it does not create a link.',
+    size: { x: 28, y: 5, z: 16 },
+    representation: { kind: 'primitive', shape: 'box', color: '#7dcea0' },
+  },
+  {
+    id: 'template:water-treatment',
+    name: 'Water treatment',
+    facilityType: waterTreatmentFacilityType,
+    categoryId: waterCategoryId,
+    description: 'A treatment and filtration plant. Placement cites potable water and does not set a volume, a treatment rate, or a link. It does not run the treatment calculation.',
+    resourceRefs: [potableWaterResourceId],
+    size: { x: 18, y: 7, z: 14 },
+    representation: { kind: 'primitive', shape: 'box', color: '#7eb6d6' },
+  },
+  {
+    id: 'template:water-source',
+    name: 'Surface water source',
+    facilityType: waterSourceFacilityType,
+    categoryId: waterCategoryId,
+    description: 'An intake for surface freshwater. Placement cites that resource and does not set a flow, a volume, or a link.',
+    resourceRefs: [surfaceFreshwaterResourceId],
+    size: { x: 14, y: 3, z: 10 },
+    representation: { kind: 'primitive', shape: 'box', color: '#6aa8c4' },
+  },
+  {
+    id: 'template:reservoir',
+    name: 'Surface water reservoir',
+    facilityType: reservoirFacilityType,
+    categoryId: waterCategoryId,
+    description: 'A basin for surface freshwater. Placement cites that resource and does not set a stock, a capacity, or a link.',
+    resourceRefs: [surfaceFreshwaterResourceId],
+    size: { x: 18, y: 3, z: 18 },
+    representation: { kind: 'primitive', shape: 'cylinder', color: '#4f8eae' },
+  },
+  {
+    id: 'template:water-distribution',
+    name: 'Water distribution',
+    facilityType: waterDistributionFacilityType,
+    categoryId: waterCategoryId,
+    description: 'A node on a surface-freshwater main. Placement cites that resource and does not set a volume, a capacity, a loss, or a link.',
+    resourceRefs: [surfaceFreshwaterResourceId],
+    size: { x: 10, y: 4, z: 8 },
+    representation: { kind: 'primitive', shape: 'box', color: '#5f97b4' },
+  },
+  {
+    id: 'template:surface-water-consumer',
+    name: 'Surface water consumer',
+    facilityType: surfaceWaterConsumerFacilityType,
+    categoryId: waterCategoryId,
+    description: 'An offtake that can request surface freshwater. Placement cites that resource and does not set a demand, an allocation, or a consumption.',
+    resourceRefs: [surfaceFreshwaterResourceId],
+    size: { x: 6, y: 3, z: 6 },
+    representation: { kind: 'primitive', shape: 'box', color: '#7f9a8a' },
   },
   {
     id: 'template:workshop',

@@ -6,7 +6,7 @@ import type { MapPick } from '../../domain/map-placement'
 
 const CityMap = lazy(() => import('./CityMap').then((module) => ({ default: module.CityMap })))
 import { useReadyCatalog } from '../../data/useCatalog'
-import { buildingTemplates } from '../../domain/buildings'
+import { buildingTemplateGroups, buildingTemplates } from '../../domain/buildings'
 import { planOverlay, referenceCityPlan, setCellFunction, type PlanDrawOptions } from '../../domain/city-plan'
 import {
   GRID_METERS,
@@ -15,6 +15,7 @@ import {
   moveObject,
   moveRoadControl,
   clearCityPlan,
+  draftFromSnapshot,
   placeObject,
   rotateObject,
   setCityPlan,
@@ -23,6 +24,8 @@ import {
 } from '../../domain/layout'
 import type { CityElectricityReport } from '../../domain/balance'
 import { electricityLineDraws, electricitySelection, electricityTones, reportDraftElectricity } from '../../domain/energy-view'
+import { distributionInfrastructureSegments } from '../../domain/water-distribution'
+import { demandConnectionSegments, demandLineColor } from '../../domain/resource-economy'
 import { categoriesForCity, flowsForSystem, getCity, objectsForCity, systemsForCity } from '../../domain/queries'
 import type { CameraView, LayoutTool, RoadPoint } from '../../domain/types'
 import { EmptyState, LoadingState } from '../../shared/ui/Status'
@@ -32,6 +35,7 @@ import { InfrastructureLayers } from './InfrastructureLayers'
 import { PlanZoneCard } from './PlanZoneCard'
 import { ExportCityButton, ImportCityButton } from './CityFileActions'
 import { cityBasePath, parseCityView, type CityIntent } from './city-view'
+import { ResourceEconomyDashboard } from './ResourceEconomyDashboard'
 import { defaultInfrastructureLayers, flowsForLayers, linkLayerEntries, type InfrastructureLayersState } from './layers'
 import styles from './CityLayout.module.css'
 
@@ -84,12 +88,24 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
     const ids = new Set(flows.map((flow) => flow.resourceTypeId))
     return snapshot.resourceTypes.filter((resource) => ids.has(resource.id))
   }, [flows, snapshot.resourceTypes])
-  const layerEntries = useMemo(() => linkLayerEntries(flows, snapshot.resourceTypes), [flows, snapshot.resourceTypes])
   const visibleFlows = useMemo(
     () => flowsForLayers(flows, snapshot.resourceTypes, layers),
     [flows, snapshot.resourceTypes, layers],
   )
-  const cityDraft = drafts.find((draft) => draft.cityId === city?.id)
+  const cityDraft = drafts.find((draft) => draft.cityId === city?.id) ?? (city ? draftFromSnapshot(snapshot, city.id) : undefined)
+  const layerEntries = useMemo(
+    () => linkLayerEntries(flows, snapshot.resourceTypes, { water: cityDraft?.waterDistribution?.length ?? 0 }),
+    [flows, snapshot.resourceTypes, cityDraft],
+  )
+  const distributionSegments = useMemo(
+    () => {
+      if (!layers.water || !cityDraft) return []
+      const main = distributionInfrastructureSegments(cityDraft.waterDistribution, cityDraft.reservoirs, visibleObjects, '#d7f3ff')
+      const demand = demandConnectionSegments(cityDraft, visibleObjects, demandLineColor)
+      return [...main, ...demand]
+    },
+    [layers.water, cityDraft, visibleObjects],
+  )
   const electricityReport = useMemo(
     () => (city ? reportDraftElectricity(objects, flows, cityDraft) : undefined),
     [city, objects, flows, cityDraft],
@@ -208,6 +224,7 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
               {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'layout'} onClick={() => setParam('view', 'layout')}>Layout</button> : null}
               {editing ? <button type="button" className={controls.toggle} aria-pressed={mode === 'systems'} onClick={() => setParam('view', 'systems')}>Systems</button> : null}
               <button type="button" className={controls.toggle} aria-pressed={mode === 'map'} onClick={() => setParam('view', 'map')}>Map</button>
+              <button type="button" className={controls.toggle} aria-pressed={mode === 'economy'} onClick={() => setParam('view', 'economy')}>Economy</button>
             </div>
           </section>
           <section className={styles.group} aria-label="File">
@@ -268,8 +285,12 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
                     }
                   }}
                 >
-                  {buildingTemplates.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
+                  {buildingTemplateGroups.map((group) => (
+                    <optgroup key={group.id} label={group.label}>
+                      {buildingTemplates.filter((item) => item.categoryId === group.id).map((item) => (
+                        <option key={item.id} value={item.id}>{item.name}</option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
               </label>
@@ -356,13 +377,18 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
                     ? `${mapPick.latitude.toFixed(5)}°, ${mapPick.longitude.toFixed(5)}° → ${mapPick.east.toFixed(1)} m east, ${mapPick.north.toFixed(1)} m north. Stored on the ${GRID_METERS} m grid as ${snapToGrid(mapPick.east).toFixed(0)} m east, ${snapToGrid(mapPick.north).toFixed(0)} m north.`
                     : 'Click the map to choose a point. Objects stay in local meters.'
                   : 'The map shows the saved city. Placement stays in the editor.'
-                : 'Simple shapes stand in for buildings.'}
+                : mode === 'economy'
+                  ? 'The economy view reads stored reports. It does not create demands or flows.'
+                  : 'Simple shapes stand in for buildings.'}
             {editing && layoutSaved ? ' Edits are saved in this browser.' : ''}
           </p>
         )}
       </div>
       {editorMessage || layoutNote || mapMessage ? <p className={controls.error}>{editorMessage ?? mapMessage ?? layoutNote}</p> : null}
       <div className={editing ? styles.stage : styles.stageWide}>
+        {mode === 'economy' && cityDraft ? (
+          <ResourceEconomyDashboard cityId={selectedCity.id} draft={cityDraft} flows={flows} />
+        ) : (
         <div className={styles.viewport}>
           {mode === 'map' ? null : (
             <button type="button" className={styles.energyToggle} aria-pressed={energyView} onClick={() => setEnergyView((current) => !current)}>
@@ -428,6 +454,7 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
               <CityScene
                 objects={visibleObjects}
                 flows={visibleFlows}
+                distributionSegments={distributionSegments}
                 roads={roads}
                 showBuildings={layers.buildings}
                 showRoads={layers.roads}
@@ -500,6 +527,7 @@ export function CityLayout({ intent }: { intent: CityIntent }) {
             />
           ) : null}
         </div>
+        )}
         {editing ? (
           <aside className={styles.panel}>
             {mode === 'systems' ? <EnergyBalancePanel cityId={selectedCity.id} /> : null}

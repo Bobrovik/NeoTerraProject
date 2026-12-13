@@ -210,6 +210,16 @@ function energyNetworkRole(facilityType?: string, categoryId?: string): { label:
     case 'workshop':
     case 'production-facility':
       return { label: 'Consumer', guidance: 'This building uses electricity in the current balance. Enter how much it asks for. Production is usually 0.' }
+    case 'healthcare':
+    case 'education':
+      return { label: 'Not assigned by the building type', guidance: 'Placement does not set an electricity rate. Enter a figure only when you have one. A blank field stays unset.' }
+    case 'controlled-environment-agriculture':
+    case 'water-treatment':
+    case 'water-source':
+    case 'reservoir':
+    case 'water-distribution':
+    case 'surface-water-consumer':
+      return { label: 'Not assigned by the building type', guidance: 'Placement does not set an electricity rate. Food production and water accounts are not calculated here. A blank field stays unset.' }
     default:
       return { label: 'Not assigned by the building type', guidance: 'The catalog does not give this object an energy role. You can still enter rates. Use production for a source and demand for a user of electricity.' }
   }

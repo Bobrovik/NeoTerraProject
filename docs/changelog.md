@@ -1,5 +1,29 @@
 # Documentation changelog
 
+## 2026-12-13
+
+- Added an optional production process in `src/domain/production.ts`. `calculateProduction` keeps theoretical output, capacity, input limits, and entered actual output separate. A workshop does not produce by itself. The result is not electricity, treatment, reservoir inflow, or allocation supply. NeoTerra stores no process.
+- Extended the city Economy view with a flow explorer and accounting checks. A missing term stays incomplete. A calculated delivery is the only operational arrow. The view still does not write the city or allocate on its own.
+- Added the city Economy view. It reads the electricity day balance and the surface-freshwater allocation and does not create a second allocator. Missing data stays unset. Food, heat, waste, and potable supply are shown as not implemented.
+- Added optional `populations` on a city draft. A record names one residential building and may omit the headcount. `prepareDemand` uses a per-person quantity only when the request is absent and the headcount, unit, and interval match. Healthcare and education can store a demand. The essential label does not change allocation order. NeoTerra stores the north habitat identity with no count. Aurora and Meridian are unchanged.
+- Documented the resource-based economy in `docs/city-development/resource-system.md`. The section describes the intended physical cycle, including production, waste recovery, resilience, and external exchange, and marks each area implemented, partial, planned, or conceptual from the source. No city calculation was added.
+- Added demand, allocation, and consumption in `src/domain/resource-economy.ts`. `allocateResource` serves the smallest priority first and breaks ties by demand id. Available supply equals allocated quantity plus remaining supply. Actual consumption is separate and cannot exceed the allocation. NeoTerra stores a surface-water consumer with no operational quantity. The connection is dashed and is not a stored flow.
+
+- Added surface-water distribution in `src/domain/water-distribution.ts`. `calculateWaterDistribution` reports delivered volume, loss, unmet delivery, and unused input. `reportCityDistribution` uses the reservoir outflow that left the basin and does not subtract it again. NeoTerra stores an infrastructure main with no operational quantities and no water flow. The main is drawn as a dashed line and is not a stored flow.
+
+## 2026-12-06
+
+- Added surface-water source and reservoir accounts in `src/domain/water-storage.ts`. `reportWaterSource` and `calculateReservoirStock` use `resource:water.surface-freshwater`. A missing quantity stays missing. NeoTerra places both facilities with no stored quantity. Treatment, distribution, and demand stay unconnected. `calculateWaterTreatment` and `calculateEnergyBalance` are unchanged.
+- Recorded the water infrastructure lifecycle in `docs/city-development/resource-system.md`. It is a proposal. `calculateWaterTreatment` and the electricity registry are unchanged.
+- Added the NeoTerra demonstration city (`city:neoterra`) on the reference plan, with the current placeable facilities and no resource rates. Its distribution center uses an original model at `public/models/distribution-center.glb`. Aurora and Meridian are unchanged.
+- Added `calculateWaterTreatment` in `src/domain/water-treatment.ts`. It turns an entered source, loss, capacity, and interval into a potable-water volume. A missing required input stays unavailable. The function is not registered, and city drafts are unchanged.
+- Added `src/domain/resource-solver.ts`. `resolveResourceBalance` calls `calculateEnergyBalance` for `resource:electricity` and returns `unsupported` for every other resource id. The electricity function and the city energy view are unchanged.
+- Extended `docs/city-development/resource-system.md` with population demand, stock and flow distinctions, the electricity-only solver lookup, and visual independence. The lookup is not implemented. `calculateEnergyBalance` is unchanged.
+- Added `docs/city-development/resource-system.md`. It audits the current electricity balance and proposes later accounts for water, food, materials, and waste. No solver or city file changed.
+- Catalog link code now reads each role's own fields. Deleting a card also removes `related` and `depends-on` links that cite it. The network label covers all four roles.
+- Added controlled-environment agriculture and water treatment as placeable buildings. Agriculture maps to the food zone and stores no yield. Water treatment cites `resource:potable-water`, maps to the water zone, and stores no volume. Neither placement creates a flow. Food production and water balance are not calculated.
+- Added Healthcare and Education as placeable buildings. `template:healthcare` and `template:education` set the facility type and category, write no resource reference, and draw `healthcareParts` or `educationParts` until a model replaces the mesh. The plan still warns from its stored proximity rules. A warning does not block a save.
+
 ## 2026-12-05
 
 - The city scene draws a stored master plan: rings, sectors, zone fills, and labels from `planOverlay`. Create reference plan is explicit. A selected zone can change its cell function. The object inspector shows the plan function, ring, sector, and `planningWarnings`. No buildings are generated.
